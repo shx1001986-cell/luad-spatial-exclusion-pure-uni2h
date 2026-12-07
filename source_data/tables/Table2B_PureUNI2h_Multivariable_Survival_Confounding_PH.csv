@@ -1,0 +1,39 @@
+Cohort and Stratum,Predictor or Interaction,Adjustment Model,HR Scale,N (Deaths),Adjusted HR (95% CI),Cox P,Global PH P,C-Index or Key Note
+CPTAC-3 Full (n=205),ECM-CAF Exclusion,Stage + Age + Sex,Per 1-SD,205 (55),1.414 (1.09–1.84),0.010,0.775 (Pass),ΔC=+0.037; FDR q=0.041
+CPTAC-3 Full (n=205),ECM-CAF Exclusion,Stage + Age + Sex,Median-Split,205 (55),1.950 (1.12–3.39),0.018,0.797 (Pass),C-index=0.688
+"CPTAC-3 Full (WES, n=205)",ECM-CAF Exclusion,Stage + Age + Sex + EGFR + KRAS + STK11,Per 1-SD,205 (55),1.409 (1.08–1.84),0.011,0.884 (Pass),C-index=0.697
+CPTAC-3 Full (n=205),TIDE Exclusion,Stage + Age + Sex,Per 1-SD,205 (55),1.373 (1.06–1.78),0.016,0.797 (Pass),ΔC=+0.026; FDR q=0.041
+"CPTAC-3 Full (WES, n=205)",TIDE Exclusion,Stage + Age + Sex + EGFR + KRAS + STK11,Per 1-SD,205 (55),1.455 (1.10–1.93),0.0089,0.897 (Pass),C-index=0.691
+CPTAC-3 Full (n=205),SEF-5 Signature,Stage + Age + Sex,Per 1-SD,205 (55),1.340 (1.02–1.75),0.033,0.693 (Pass),ΔC=+0.030; FDR q=0.056
+CPTAC-3 Full (n=205),Pericyte–Vascular CAF,Stage + Age + Sex,Per 1-SD,205 (55),1.116 (0.88–1.42),0.366,0.761 (Pass),ΔC=-0.001; FDR q=0.366
+CPTAC-3 Full (n=205),CD8 Effector CTL (Control),Stage + Age + Sex,Per 1-SD,205 (55),1.218 (0.93–1.59),0.146,0.826 (Pass),ΔC=+0.013; FDR q=0.182
+CPTAC-3 Stage I–II (n=160),ECM-CAF Exclusion,Age + Sex,Per 1-SD,160 (38),1.467 (1.08–2.00),0.015,0.781 (Pass),C=0.676; FDR q=0.036
+CPTAC-3 Stage I–II (n=160),ECM-CAF Exclusion,Age + Sex + EGFR + KRAS,Per 1-SD,160 (38),1.444 (1.06–1.97),0.021,0.749 (Pass),C-index=0.676
+CPTAC-3 Virtual CD8-High (n=103),ECM-CAF Exclusion,Stage + Age + Sex,Per 1-SD,103 (33),1.929 (1.32–2.82),0.0007,0.941 (Pass),ΔC=+0.087; FDR q=0.0035
+CPTAC-3 Virtual CD8-High (n=103),ECM-CAF Exclusion,Stage + Age + Sex + EGFR + KRAS,Per 1-SD,103 (33),1.934 (1.32–2.83),0.0007,0.944 (Pass),OOF C=0.684 (+0.125); 3-yr Brier Skill +18.1%
+CPTAC-3 Virtual CD8-High (n=103),TIDE Exclusion,Stage + Age + Sex + EGFR + KRAS,Per 1-SD,103 (33),1.842 (1.26–2.69),0.0016,0.956 (Pass),C-index=0.711
+CPTAC-3 Virtual CD8-Low (n=102),ECM-CAF Exclusion,Stage + Age + Sex + EGFR + KRAS,Per 1-SD,102 (22),1.012 (0.68–1.50),0.951,0.213 (Pass),46.1% (47/102) EGFR-Mut desert
+CPTAC-3 Wave-1 (n=97),ECM-CAF Exclusion,Stage + Age + Sex + EGFR + KRAS + WHO Subtype,Per 1-SD,97 (24),1.698 (1.11–2.60),0.015,0.622 (Pass),C-index=0.785
+CPTAC-3 Wave-1 (n=97),TIDE Exclusion,Stage + Age + Sex + EGFR + KRAS + WHO Subtype,Per 1-SD,97 (24),1.833 (1.18–2.85),0.0072,0.286 (Pass),C-index=0.776
+CPTAC-3 Wave-1 CD8-High (n=49),ECM-CAF Exclusion,Stage + Age + Sex + EGFR + KRAS + WHO Subtype,Per 1-SD,49 (15),2.408 (1.12–5.20),0.025,0.624 (Pass),C-index=0.772
+CPTAC-3 Wave-2 Held-Out (n=108),ECM-CAF Exclusion,Stage + Age + Sex,Per 1-SD,108 (31),1.446 (1.00–2.08),0.047,0.858 (Pass),C=0.683; Independent held-out Wave-2 OS replication
+CPTAC-3 Wave-2 Held-Out (n=108),Pericyte–Vascular CAF,Stage + Age + Sex,Per 1-SD,108 (31),0.913 (0.66–1.27),0.589,0.963 (Pass),C=0.612; Null Wave-2 OS replication
+CPTAC-3 Full (Base Interaction),ECM-CAF × CD8-High Interaction,Stage + Age + Sex,Per 1-SD × Binary,205 (55),2.162 (1.25–3.74),0.0060,0.865 (Pass),CD8-High HR=1.93 (P=0.0007) vs. CD8-Low 0.99 (P=0.977)
+CPTAC-3 Full (Mutation-Adjusted),ECM-CAF × CD8-High Interaction,Stage + Age + Sex + EGFR + KRAS,Per 1-SD × Binary,205 (55),2.176 (1.25–3.80),0.0063,0.888 (Pass),CD8-High HR=1.93 (P=0.0007) vs. CD8-Low 1.01 (P=0.951)
+CPTAC-3 EGFR-WT Subset (n=141),ECM-CAF × CD8-High Interaction,Stage + Age + Sex (EGFR-WT),Per 1-SD × Binary,141 (38),0.915 (0.47–1.78),0.794,0.998 (Pass),CD8-High HR=1.53 (P=0.047) vs. CD8-Low 1.74 (P=0.048)
+CPTAC-3 EGFR-WT (n=141),ECM-CAF Exclusion,Stage + Age + Sex,Per 1-SD,141 (38),1.679 (1.20–2.34),0.0023,0.987 (Pass),Adverse in EGFR-WT (both CD8-High & CD8-Low)
+CPTAC-3 EGFR-Mut (n=64),ECM-CAF Exclusion,Stage + Age + Sex,Per 1-SD,64 (17),0.908 (0.56–1.46),0.690,0.266 (Pass),Null in EGFR-Mut desert
+CPTAC-3 Genotype Interaction (n=205),ECM-CAF Exclusion × EGFR-WT,Stage + Age + Sex,Per 1-SD × Binary,205 (55),1.794 (1.07–3.01),0.027,0.408 (Pass),Formal genotype interaction (EGFR-WT adverse vs. EGFR-Mut null)
+CPTAC-3 EGFR-WT (n=141),TIDE Exclusion,Stage + Age + Sex,Per 1-SD,141 (38),1.543 (1.09–2.18),0.014,0.988 (Pass),Adverse in EGFR-WT (both CD8-High & CD8-Low)
+CPTAC-3 EGFR-Mut (n=64),TIDE Exclusion,Stage + Age + Sex,Per 1-SD,64 (17),1.107 (0.70–1.76),0.665,0.206 (Pass),Null in EGFR-Mut desert
+TCGA OOF OS (All),TIDE Exclusion,Stage + Age + Sex,Per 1-SD,432 (156),1.190 (1.02–1.39),0.030,0.179 (Pass),C-index=0.636
+TCGA OOF OS (+Mutations),TIDE Exclusion,Stage + Age + Sex + EGFR + KRAS,Per 1-SD,428 (154),1.191 (1.02–1.40),0.031,0.078 (Pass),C-index=0.652
+TCGA OOF OS (+Mut+Histology),TIDE Exclusion,Stage + Age + Sex + EGFR + KRAS + Histology,Per 1-SD,428 (154),1.155 (0.98–1.36),0.080,0.112 (Pass),Borderline after coarse histology
+TCGA OOF OS (+Mut+Hist+Therapy),TIDE Exclusion,Stage + Age + Sex + EGFR + KRAS + Hist + Therapy,Per 1-SD,378 (135),1.184 (1.00–1.40),0.052,0.077 (Pass),Borderline after targeted/radiation therapy
+TCGA OOF OS (All),SEF-5 Signature,Stage + Age + Sex,Per 1-SD,432 (156),1.170 (1.00–1.37),0.048,0.393 (Pass),C-index=0.636
+TCGA OOF OS (+Mutations),SEF-5 Signature,Stage + Age + Sex + EGFR + KRAS,Per 1-SD,428 (154),1.191 (1.02–1.39),0.029,0.166 (Pass),C-index=0.651
+TCGA OOF OS (All),CD8 Effector CTL (Control),Stage + Age + Sex,Per 1-SD,432 (156),1.033 (0.89–1.20),0.671,0.406 (Pass),C-index=0.607
+TCGA OOF DSS (All),TIDE Exclusion,Stage + Age + Sex,Per 1-SD,400 (96),1.258 (1.04–1.53),0.020,0.260 (Pass),C-index=0.633
+TCGA OOF DSS (+Mutations),TIDE Exclusion,Stage + Age + Sex + EGFR + KRAS,Per 1-SD,397 (96),1.259 (1.04–1.53),0.020,0.372 (Pass),C-index=0.633
+TCGA OOF DSS (+Mut+Histology),TIDE Exclusion,Stage + Age + Sex + EGFR + KRAS + Histology,Per 1-SD,397 (96),1.205 (0.99–1.47),0.062,0.296 (Pass),C-index=0.671
+TCGA OOF DSS (+Mut+Hist+Therapy),TIDE Exclusion,Stage + Age + Sex + EGFR + KRAS + Hist + Therapy,Per 1-SD,356 (88),1.218 (0.99–1.49),0.057,0.253 (Pass),C-index=0.685
