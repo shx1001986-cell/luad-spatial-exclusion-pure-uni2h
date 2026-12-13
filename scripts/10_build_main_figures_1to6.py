@@ -159,7 +159,7 @@ def build_figure_1(sd_sheets):
     add_panel_label(ax, "a", x=-0.04, y=1.04)
     ax.set_title("Multi-Scale Translational Study Architecture", fontsize=9.2, fontweight="bold", loc="left")
     boxes = [
-        (0.4, 7.6, 9.2, 1.8, C["red"],   "1. Real-World NSCLC ICB Cohorts (n=254)\n4 GEO (n=102) + SU2C-MARK (n=152; 110 LUAD)\n-> Standalone Stromal PFS Risk & 50%-54% CD8-High Failure"),
+        (0.4, 7.6, 9.2, 1.8, C["red"],   "1. Real-World NSCLC ICB Cohorts (n=254)\n4 GEO (n=102) + SU2C-MARK (n=152; 110 LUAD)\n-> Standalone Stromal PFS Risk & 42%-54% CD8-High Failure"),
         (0.4, 5.2, 9.2, 1.8, C["blue"],  "2. Single-Cell IMC Spatial Atlas (Nature 2023)\n416 Discovery + 60-Pt Progression Cohort (2.14M cells)\n-> CD8-High OS & 20 um Progression Topology (AUC=0.793)"),
         (0.4, 2.8, 9.2, 1.8, C["amber"], "3. Proteogenomics, HPA IHC, scRNA & Visium\nCPTAC MS (n=110) + HPA IHC + scRNA (41.7K) + Visium\n-> EGFR Desert vs KRAS/STK11 Stromal Wall"),
         (0.4, 0.4, 9.2, 1.8, C["teal"],  "4. Cross-Hospital FFPE H&E Pure UNI2-h MIL (669 WSI)\nTCGA 40x (n=462) -> Blind CPTAC-3 20x (n=207; 55 deaths)\n-> Locked External Proteome, RNA, Interaction OS & Attn Audit"),
@@ -236,7 +236,7 @@ def build_figure_1(sd_sheets):
     ax.set_yticks(y_p); ax.set_yticklabels([pretty_su.get(c, c) for c in s_sub["Col"]], fontsize=7.0)
     ax.set_xlim(0.38, 2.55); ax.set_ylim(-1.6, len(s_sub) - 0.35)
     ax.text(0.02, 0.025,
-            "LUAD BOR (n=102): SEF-5-CD8 AUC=0.685 (P=0.0019) vs CD8 0.620\nAll NSCLC OS (TMB+Line Adj): TNFAIP6 HR=1.59 (P=0.008)",
+            "LUAD BOR (n=102): SEF-5-CD8 AUC=0.685 (P=0.0019) vs CD8 0.620\nAll NSCLC OS (TMB+Line Adj): TNFAIP6 Adj HR=1.57 (P=0.009)",
             transform=ax.transAxes, fontsize=6.1, fontweight="bold", color=C["red"],
             bbox=dict(boxstyle="round,pad=0.22", fc="#FDF2F2", ec=C["red_soft"]))
     ax.set_xlabel("SU2C-MARK LUAD ICB PFS HR per 1-SD (95% CI)", fontweight="bold")
@@ -256,7 +256,7 @@ def build_figure_1(sd_sheets):
     m_nh, m_th, m_nl, m_tl = _cd8_nr(g_mono)
     c_nh, c_th, c_nl, c_tl = _cd8_nr(g_chemo)
     # SU2C-MARK exact counts from verified CSV (All NSCLC CD8-High: 37/68 vs CD8-Low 47/68; LUAD: 27/51 vs 37/51)
-    lbls_e = ["GEO Mono\n(n=43)", "GEO Chemo-ICB\n(n=24)", "SU2C NSCLC\n(n=136)", "SU2C LUAD\n(n=102)"]
+    lbls_e = ["GEO Mono\n(n=43)", "GEO Chemo-ICB\n(n=24)", "SU2C NSCLC\n(n=136)", "SU2C LUAD*\n(n=102, subset)"]
     hi_vals = [100 * m_nh / m_th, 100 * c_nh / c_th, 100 * 37 / 68, 100 * 27 / 51]
     lo_vals = [100 * m_nl / m_tl, 100 * c_nl / c_tl, 100 * 47 / 68, 100 * 37 / 51]
     hi_txts = [f"{m_nh}/{m_th}\n({hi_vals[0]:.0f}%)", f"{c_nh}/{c_th}\n({hi_vals[1]:.0f}%)", f"37/68\n({hi_vals[2]:.1f}%)", f"27/51\n({hi_vals[3]:.1f}%)"]
@@ -273,7 +273,7 @@ def build_figure_1(sd_sheets):
     ax.set_xticks(xe); ax.set_xticklabels(lbls_e, fontsize=7.0)
     ax.set_ylim(0, 134); ax.set_yticks([0, 20, 40, 60, 80, 100])
     ax.set_ylabel("ICB Non-Response Rate (%)", fontweight="bold")
-    ax.set_title("Replicated CD8-High Failure Across 4 Cohorts (n=203)", fontweight="bold", loc="left")
+    ax.set_title("CD8-High Failure (4 Cohorts, n=203; *LUAD subset)", fontweight="bold", loc="left")
     ax.legend(loc="upper left", fontsize=6.5)
     ax.text(0.03, 0.77, "Bulk RNA fails to split CD8-High (all P>0.12) -> Spatial required",
             transform=ax.transAxes, fontsize=6.3, color=C["red"], fontweight="bold", bbox=dict(boxstyle="round,pad=0.2", fc="#FDF2F2", ec=C["red_soft"]))
@@ -579,7 +579,7 @@ def build_figure_3(sd_sheets):
     ax.set_yticks(y_e); ax.set_yticklabels([f.replace("Prot_Exclusion_ECM_CAF", "8-Prot ECM-CAF").replace("Prot_HIR_CAF_5Gene", "2-Prot SEF-5").replace("Prot_", "").replace("_", " ") for f in p_os["Feature"]], fontsize=7.2)
     ax.set_xlim(0.70, 2.48)
     ax.set_xlabel("CPTAC Mass-Spec Protein OS HR (n=103)", fontweight="bold")
-    ax.set_title("Independent Mass-Spec Protein Survival", fontweight="bold", loc="left")
+    ax.set_title("Univariable Mass-Spec Protein OS (n=103)", fontweight="bold", loc="left")
 
     # Panel f: CPTAC Mass-Spec LOXL2 & POSTN Kaplan-Meier OS Split (col 4, legend cleanly separated!)
     ax = fig.add_subplot(gs[1, 4])
@@ -784,7 +784,7 @@ def build_figure_5(sd_sheets, use_gpu=False):
         if len(eg_cv):
             ax.text(0.02, 0.022,
                     f"Binary EGFR 5-Fold CV AUC={eg_cv.iloc[0]['CV_AUC']:.3f} (95% CI {eg_cv.iloc[0]['CV_AUC_CI_Lo']:.2f}-{eg_cv.iloc[0]['CV_AUC_CI_Hi']:.2f})\n"
-                    f"vs Late-Fusion: TIDE dRho=+0.054 (P=0.011), SEF-5 +0.053 (P=0.015)",
+                    f"vs Late-Fusion: TIDE dRho=+0.053 (P=0.011), SEF-5 +0.053 (P=0.015)",
                     transform=ax.transAxes, fontsize=7.4, fontweight="bold", color=C["blue"],
                     bbox=dict(boxstyle="round,pad=0.26", fc="#EBF5FB", ec=C["blue2"]))
         ax.set_xlabel("TCGA Locked Pure UNI2-h MIL 5-Fold CV Spearman rho", fontweight="bold")
@@ -802,6 +802,7 @@ def build_figure_5(sd_sheets, use_gpu=False):
         sec_df  = w1_split[w1_split["Endpoint_Family"] == "Secondary_Constituent_Protein"].sort_values("Spearman_rho", ascending=True).copy()
         nice_b = {
             "MS 10-Gene CD8 CTL": "HE(CD8) -> MS CD8 CTL",
+            "MS 9-Gene CD8 CTL (5/9 MS)": "HE(CD8) -> MS CD8 CTL",
             "MS 8-Protein ECM-CAF": "HE(ECM-CAF) -> MS 8-Prot ECM-CAF",
             "MS Epithelial CD44v-DDR1": "HE(Epi-CD44v) -> MS Epi-CD44v",
             "MS 6-Protein Pericyte CAF": "HE(Pericyte) -> MS 6-Prot Pericyte",
@@ -899,7 +900,7 @@ def build_figure_5(sd_sheets, use_gpu=False):
     add_panel_label(ax, "d")
     if gpu_ready and dr2_split is not None:
         keep_d = [
-            "MS 8-Protein ECM-CAF", "MS 10-Gene CD8 CTL", "MS 6-Protein Pericyte CAF", "MS Epithelial CD44v-DDR1", "MS 2-Protein SEF-5 (MMP1+SPP1)",
+            "MS 8-Protein ECM-CAF", "MS 10-Gene CD8 CTL", "MS 9-Gene CD8 CTL (5/9 MS)", "MS 6-Protein Pericyte CAF", "MS Epithelial CD44v-DDR1", "MS 2-Protein SEF-5 (MMP1+SPP1)",
             "MS LOXL2 (ECM-CAF constituent)", "MS FAP (ECM-CAF constituent)", "MS COL11A1 (ECM-CAF constituent)",
         ]
         ip = dr2_split[dr2_split["CPTAC_Truth"].isin(keep_d)].copy().sort_values("Hist3_FullR2", ascending=True)
@@ -911,7 +912,7 @@ def build_figure_5(sd_sheets, use_gpu=False):
         ax.barh(y_i[~is_pri], ip.loc[~is_pri, "Hist3_DeltaR2"] * 100, left=ip.loc[~is_pri, "Hist3_BaseR2"] * 100,
                 color=C["amber"], height=0.58, alpha=0.88, label="+ Pure UNI2-h (Constituent)")
         short_d = {
-            "MS 8-Protein ECM-CAF": "[P] MS 8-Prot ECM-CAF", "MS 10-Gene CD8 CTL": "[P] MS CD8 CTL",
+            "MS 8-Protein ECM-CAF": "[P] MS 8-Prot ECM-CAF", "MS 10-Gene CD8 CTL": "[P] MS CD8 CTL", "MS 9-Gene CD8 CTL (5/9 MS)": "[P] MS CD8 CTL",
             "MS 6-Protein Pericyte CAF": "[P] MS 6-Prot Pericyte", "MS Epithelial CD44v-DDR1": "[P] MS Epi-CD44v",
             "MS 2-Protein SEF-5 (MMP1+SPP1)": "[P] MS 2-Prot SEF-5", "MS LOXL2 (ECM-CAF constituent)": "[C] MS LOXL2",
             "MS FAP (ECM-CAF constituent)": "[C] MS FAP", "MS COL11A1 (ECM-CAF constituent)": "[C] MS COL11A1",
@@ -1037,15 +1038,30 @@ def build_figure_5(sd_sheets, use_gpu=False):
         kmf.fit(cd8h_cp.loc[~hi_c, "OS_years"], cd8h_cp.loc[~hi_c, "OS_event"], label=f"UNI2-h ECM-CAF Low (n={(~hi_c).sum()})")
         kmf.plot_survival_function(ax=ax_cp, ci_show=True, color=C["blue"], lw=1.9)
         lr_c = logrank_test(cd8h_cp.loc[hi_c, "OS_years"], cd8h_cp.loc[~hi_c, "OS_years"], cd8h_cp.loc[hi_c, "OS_event"], cd8h_cp.loc[~hi_c, "OS_event"])
-        r_cd8h = cp_os_tbl[(cp_os_tbl["Stratum"] == "CPTAC3_HE_CD8High_N103") & (cp_os_tbl["Head"] == "ECM-CAF Exclusion")].iloc[0]
-        r_cd8l = cp_os_tbl[(cp_os_tbl["Stratum"] == "CPTAC3_HE_CD8Low_N102") & (cp_os_tbl["Head"] == "ECM-CAF Exclusion")].iloc[0]
-        r_full = cp_os_tbl[(cp_os_tbl["Stratum"] == "CPTAC3_Full_N205") & (cp_os_tbl["Head"] == "ECM-CAF Exclusion")].iloc[0]
-        r_int  = cp_int_tbl[cp_int_tbl["Exclusion_Head"] == "ECM-CAF Exclusion"].iloc[0]
-        ax_cp.text(0.02, 0.03,
-                   f"Blind CPTAC-3 CD8-High (n={int(r_cd8h['N'])}, {int(r_cd8h['Deaths'])} ev) | KM {fmt_p(lr_c.p_value)}\n"
-                   f"Adj HR={r_cd8h['Adj_HR']:.2f} (q={r_cd8h['Adj_FDR_q']:.4f}, dC=+{r_cd8h['Delta_Cindex']:.3f}) | CD8-Low HR={r_cd8l['Adj_HR']:.2f} (P={r_cd8l['Adj_P']:.2f})\n"
-                   f"Full n={int(r_full['N'])}: HR={r_full['Adj_HR']:.2f} (P={r_full['Adj_P']:.3f}) | xCD8 P={r_int['Interaction_P']:.4f} | EGFR-WT HR=1.68 (P=0.0023)",
-                   transform=ax_cp.transAxes, fontsize=6.4, fontweight="bold", bbox=dict(boxstyle="round,pad=0.22", fc="white", ec=C["light"], alpha=0.94))
+        ph_core_path = os.path.join(rev_dir, "03d_All_Core_Cox_Schoenfeld_PH_Tests.csv")
+        cox_all_path = os.path.join(rev_dir, "03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv")
+        ph_core = pd.read_csv(ph_core_path) if os.path.exists(ph_core_path) else None
+        cox_all = pd.read_csv(cox_all_path) if os.path.exists(cox_all_path) else None
+        r_cd8h_base = cp_os_tbl[(cp_os_tbl["Stratum"] == "CPTAC3_HE_CD8High_N103") & (cp_os_tbl["Head"] == "ECM-CAF Exclusion")].iloc[0]
+        if cox_all is not None:
+            m_cd8h = cox_all[(cox_all["Stratum"] == "HE_CD8High_n103") & (cox_all["Model_Adjustment"].str.contains(r"EGFR\+KRAS")) & (cox_all["Predictor"] == "ECM-CAF Exclusion") & (cox_all["HR_Scale"].str.contains("Per 1-SD"))].iloc[0]
+            m_cd8l = cox_all[(cox_all["Stratum"] == "HE_CD8Low_n102") & (cox_all["Model_Adjustment"].str.contains(r"EGFR\+KRAS")) & (cox_all["Predictor"] == "ECM-CAF Exclusion") & (cox_all["HR_Scale"].str.contains("Per 1-SD"))].iloc[0]
+            m_full = cox_all[(cox_all["Stratum"] == "Full_WES_n205") & (cox_all["Model_Adjustment"] == "M2: Stage+Age+Sex+EGFR+KRAS") & (cox_all["Predictor"] == "ECM-CAF Exclusion") & (cox_all["HR_Scale"].str.contains("Per 1-SD"))].iloc[0]
+            m_int  = cox_all[(cox_all["Stratum"] == "CPTAC3_Full_All_n205_MutAdj") & (cox_all["Predictor"].str.contains("ECM-CAF"))].iloc[0]
+            ax_cp.text(0.02, 0.03,
+                       f"Blind CPTAC-3 CD8-High (n={int(m_cd8h['N'])}, {int(m_cd8h['Events'])} ev) | KM {fmt_p(lr_c.p_value)}\n"
+                       f"MutAdj (+EGFR/KRAS) HR={m_cd8h['HR']:.2f} (P={m_cd8h['Cox_P']:.4f}, dC=+{r_cd8h_base['Delta_Cindex']:.3f}) | CD8-Low HR={m_cd8l['HR']:.2f} (P={m_cd8l['Cox_P']:.2f})\n"
+                       f"Full n={int(m_full['N'])}: HR={m_full['HR']:.2f} (P={m_full['Cox_P']:.3f}) | xCD8 P={m_int['Cox_P']:.4f} | EGFR-WT HR=1.68 (P=0.0023)",
+                       transform=ax_cp.transAxes, fontsize=6.2, fontweight="bold", bbox=dict(boxstyle="round,pad=0.22", fc="white", ec=C["light"], alpha=0.94))
+        else:
+            r_cd8l = cp_os_tbl[(cp_os_tbl["Stratum"] == "CPTAC3_HE_CD8Low_N102") & (cp_os_tbl["Head"] == "ECM-CAF Exclusion")].iloc[0]
+            r_full = cp_os_tbl[(cp_os_tbl["Stratum"] == "CPTAC3_Full_N205") & (cp_os_tbl["Head"] == "ECM-CAF Exclusion")].iloc[0]
+            r_int  = cp_int_tbl[cp_int_tbl["Exclusion_Head"] == "ECM-CAF Exclusion"].iloc[0]
+            ax_cp.text(0.02, 0.03,
+                       f"Blind CPTAC-3 CD8-High (n={int(r_cd8h_base['N'])}, {int(r_cd8h_base['Deaths'])} ev) | KM {fmt_p(lr_c.p_value)}\n"
+                       f"BaseAdj HR={r_cd8h_base['Adj_HR']:.2f} (q={r_cd8h_base['Adj_FDR_q']:.4f}, dC=+{r_cd8h_base['Delta_Cindex']:.3f}) | CD8-Low HR={r_cd8l['Adj_HR']:.2f} (P={r_cd8l['Adj_P']:.2f})\n"
+                       f"Full n={int(r_full['N'])}: HR={r_full['Adj_HR']:.2f} (P={r_full['Adj_P']:.3f}) | xCD8 P={r_int['Interaction_P']:.4f} | EGFR-WT HR=1.68 (P=0.0023)",
+                       transform=ax_cp.transAxes, fontsize=6.2, fontweight="bold", bbox=dict(boxstyle="round,pad=0.22", fc="white", ec=C["light"], alpha=0.94))
         ax_cp.legend(loc="upper right", fontsize=6.9, handlelength=1.2)
         ax_cp.set_ylabel("OS Prob.", fontweight="bold", fontsize=7.6)
         ax_cp.set_xlabel("Years (Blind CPTAC-3 Expanded n=205, 100% Stage)", fontweight="bold", fontsize=7.2)
@@ -1067,17 +1083,25 @@ def build_figure_5(sd_sheets, use_gpu=False):
         kmf.fit(d_os.loc[lo_t, "OS_yr"], d_os.loc[lo_t, "OS"], label=f"OOF TIDE Excl T1 (n={lo_t.sum()})")
         kmf.plot_survival_function(ax=ax_tc, ci_show=True, color=C["blue"], lw=1.9)
         lr_t = logrank_test(d_os.loc[hi_t, "OS_yr"], d_os.loc[lo_t, "OS_yr"], d_os.loc[hi_t, "OS"], d_os.loc[lo_t, "OS"])
-        rt_os  = tc_oof_tbl[(tc_oof_tbl["Cohort_Stratum"] == "TCGA_All_OOF") & (tc_oof_tbl["Endpoint"] == "OS") & (tc_oof_tbl["Predictor"].str.contains("TIDE"))].iloc[0]
-        rt_dss = tc_oof_tbl[(tc_oof_tbl["Cohort_Stratum"] == "TCGA_All_OOF") & (tc_oof_tbl["Endpoint"] == "DSS") & (tc_oof_tbl["Predictor"].str.contains("TIDE"))].iloc[0]
-        rs_os  = tc_oof_tbl[(tc_oof_tbl["Cohort_Stratum"] == "TCGA_All_OOF") & (tc_oof_tbl["Endpoint"] == "OS") & (tc_oof_tbl["Predictor"].str.contains("SEF-5"))].iloc[0]
-        rc_os  = tc_oof_tbl[(tc_oof_tbl["Cohort_Stratum"] == "TCGA_All_OOF") & (tc_oof_tbl["Endpoint"] == "OS") & (tc_oof_tbl["Predictor"].str.contains("CD8 CTL"))].iloc[0]
+        if ph_core is not None:
+            rt_os  = ph_core[(ph_core["Cohort"] == "TCGA_OOF_OS")  & (ph_core["Stratum"] == "All") & (ph_core["Predictor"].str.contains("TIDE"))].iloc[0]
+            rt_dss = ph_core[(ph_core["Cohort"] == "TCGA_OOF_DSS") & (ph_core["Stratum"] == "All") & (ph_core["Predictor"].str.contains("TIDE"))].iloc[0]
+            rs_os  = ph_core[(ph_core["Cohort"] == "TCGA_OOF_OS")  & (ph_core["Stratum"] == "All") & (ph_core["Predictor"].str.contains("SEF-5"))].iloc[0]
+            rc_os  = ph_core[(ph_core["Cohort"] == "TCGA_OOF_OS")  & (ph_core["Stratum"] == "All") & (ph_core["Predictor"].str.contains("CD8"))].iloc[0]
+            t_hr, t_p, d_hr, d_p, s_hr, s_p, c_hr, c_p = rt_os["HR"], rt_os["Cox_P"], rt_dss["HR"], rt_dss["Cox_P"], rs_os["HR"], rs_os["Cox_P"], rc_os["HR"], rc_os["Cox_P"]
+        else:
+            rt_os  = tc_oof_tbl[(tc_oof_tbl["Cohort_Stratum"] == "TCGA_All_OOF") & (tc_oof_tbl["Endpoint"] == "OS") & (tc_oof_tbl["Predictor"].str.contains("TIDE"))].iloc[0]
+            rt_dss = tc_oof_tbl[(tc_oof_tbl["Cohort_Stratum"] == "TCGA_All_OOF") & (tc_oof_tbl["Endpoint"] == "DSS") & (tc_oof_tbl["Predictor"].str.contains("TIDE"))].iloc[0]
+            rs_os  = tc_oof_tbl[(tc_oof_tbl["Cohort_Stratum"] == "TCGA_All_OOF") & (tc_oof_tbl["Endpoint"] == "OS") & (tc_oof_tbl["Predictor"].str.contains("SEF-5"))].iloc[0]
+            rc_os  = tc_oof_tbl[(tc_oof_tbl["Cohort_Stratum"] == "TCGA_All_OOF") & (tc_oof_tbl["Endpoint"] == "OS") & (tc_oof_tbl["Predictor"].str.contains("CD8 CTL"))].iloc[0]
+            t_hr, t_p, d_hr, d_p, s_hr, s_p, c_hr, c_p = rt_os["Adj_HR"], rt_os["Adj_P"], rt_dss["Adj_HR"], rt_dss["Adj_P"], rs_os["Adj_HR"], rs_os["Adj_P"], rc_os["Adj_HR"], rc_os["Adj_P"]
         ax_tc.text(0.02, 0.03,
-                   f"TCGA OOF (n={len(d_os)}, ev={int(d_os['OS'].sum())}) | T3/T1 {fmt_p(lr_t.p_value)}\n"
-                   f"TIDE OS HR={rt_os['Adj_HR']:.2f} (P={rt_os['Adj_P']:.3f}) | DSS HR={rt_dss['Adj_HR']:.2f} (P={rt_dss['Adj_P']:.3f})\n"
-                   f"SEF-5 OS HR={rs_os['Adj_HR']:.2f} (P={rs_os['Adj_P']:.3f}) | CD8 Ctrl HR={rc_os['Adj_HR']:.2f} (P={rc_os['Adj_P']:.3f})",
-                   transform=ax_tc.transAxes, fontsize=6.7, fontweight="bold", bbox=dict(boxstyle="round,pad=0.22", fc="white", ec=C["light"], alpha=0.94))
+                   f"TCGA 5-Fold CV OOF (n={len(d_os)}, ev={int(d_os['OS'].sum())}) | T3/T1 {fmt_p(lr_t.p_value)}\n"
+                   f"TIDE OS HR={t_hr:.2f} (P={t_p:.3f}) | DSS HR={d_hr:.2f} (P={d_p:.3f})\n"
+                   f"SEF-5 OS HR={s_hr:.2f} (P={s_p:.3f}) | CD8 Ctrl HR={c_hr:.2f} (P={c_p:.3f})",
+                   transform=ax_tc.transAxes, fontsize=6.6, fontweight="bold", bbox=dict(boxstyle="round,pad=0.22", fc="white", ec=C["light"], alpha=0.94))
         ax_tc.legend(loc="upper right", fontsize=6.9, handlelength=1.2)
-        ax_tc.set_xlabel("Overall Survival Years (TCGA Strict OOF)", fontweight="bold", fontsize=7.3)
+        ax_tc.set_xlabel("Overall Survival Years (TCGA 5-Fold CV OOF)", fontweight="bold", fontsize=7.3)
         ax_tc.set_ylabel("OS Prob.", fontweight="bold", fontsize=7.6)
         ax_tc.set_xlim(0, 10.5); ax_tc.set_ylim(-0.04, 1.07)
     else:

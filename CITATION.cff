@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use this code or derived source data, please cite our study and Zenodo archive."
+title: "Spatially Resolved Stromal–Vascular Exclusion Stratifies CD8-High Lung Adenocarcinoma and Enables H&E Proteomic–Prognostic Inference"
+type: software
+doi: "10.5281/zenodo.24943741"
+url: "https://github.com/shx1001986-cell/luad-spatial-exclusion-pure-uni2h"
+authors:
+  - family-names: "Su"
+    given-names: "Hongxin"
+    orcid: "https://orcid.org/0000-0002-2739-2521"
+  - family-names: "Guo"
+    given-names: "Juanjuan"
+    orcid: "https://orcid.org/0009-0002-1194-1087"
+  - family-names: "Pan"
+    given-names: "Yuan"
+    orcid: "https://orcid.org/0009-0004-7251-3566"
+  - family-names: "Su"
+    given-names: "Fei"
+    orcid: "https://orcid.org/0000-0002-5498-6130"
+version: "1.0.1"
+date-released: "2026-12-07"
+license: MIT
+keywords:
+  - lung adenocarcinoma
+  - immune exclusion
+  - cancer-associated fibroblasts
+  - imaging mass cytometry
+  - mass-spectrometry proteomics
+  - computational pathology
+  - foundation model
+  - TRIPOD+AI
