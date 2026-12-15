@@ -22,7 +22,9 @@
    Exports Table 2 to CSV, Markdown, Excel (4 clean tabs + unified sheet), and formatted DOCX.
 """
 import os
+import sys
 import warnings
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from docx import Document
@@ -32,14 +34,27 @@ from docx.enum.section import WD_ORIENT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _repo_paths import resolve_input, resolve_output_dir
+
 warnings.filterwarnings("ignore")
 
-ROOT = os.environ.get("LUAD_DATA_ROOT", "./data")
-ANA_DIR = os.path.join(ROOT, r"revision_workspace\02_new_analyses")
-SH_DIR = os.path.join(ROOT, "results_Statistical_Hardening")
-GPU_DIR = os.path.join(ROOT, "results_GPU40x_MIL")
-OUT_DIR = os.path.join(ROOT, r"revision_workspace\03_figures_tables")
-os.makedirs(OUT_DIR, exist_ok=True)
+OUT_DIR = resolve_output_dir("03_figures_tables")
+
+
+def _load_ana(name):
+    return pd.read_csv(resolve_input(
+        [f"revision_workspace/02_new_analyses/{name}", name],
+        description=name,
+        prefer_output_subdir="02_new_analyses",
+    ))
+
+
+def _load_gpu(name):
+    return pd.read_csv(resolve_input(
+        [f"results_GPU40x_MIL/{name}", name],
+        description=name,
+    ))
 
 
 def fmt_p(v):
@@ -158,9 +173,13 @@ def export_docx_table(title, subtitle, footnote, df, out_path, col_widths_in=Non
 
 def build_revised_table1():
     print("Building Revised Table 1...", flush=True)
-    t1_orig = pd.read_csv(os.path.join(SH_DIR, "Table1_Clinical_Pathological_Baseline_Cohorts.csv"))
-    cp207 = pd.read_csv(os.path.join(GPU_DIR, "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"))
-    wes207 = pd.read_csv(os.path.join(ANA_DIR, "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv"))
+    t1_orig = pd.read_csv(resolve_input(
+        ["results_Statistical_Hardening/Table1_Clinical_Pathological_Baseline_Cohorts.csv",
+         "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.csv"],
+        description="Baseline Table 1 template",
+    ))
+    cp207 = _load_gpu("CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv")
+    wes207 = _load_ana("03a_CPTAC3_207_Official_GDC_WES_Mutations.csv")
 
     # Verify exact live CPTAC-3 Expanded numbers
     n_tot = len(cp207)
@@ -178,7 +197,7 @@ def build_revised_table1():
 
     t1 = t1_orig.copy()
     # Fix Row 1 (TCGA-LUAD): exact non-missing WES denominator in Pure UNI2-h n=462 cohort (61/457 = 13.3%, 5 missing)
-    tc_oof = pd.read_csv(os.path.join(GPU_DIR, "TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv"))
+    tc_oof = _load_gpu("TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv")
     tc_egfr_valid = tc_oof["Mut_EGFR"].dropna()
     idx1 = t1.index[t1["Cohort"].str.contains("TCGA-LUAD")][0]
     t1.loc[idx1, "EGFR_Mut"] = f"{int(tc_egfr_valid.sum())}/{len(tc_egfr_valid)} ({100*tc_egfr_valid.mean():.1f}%; {len(tc_oof)-len(tc_egfr_valid)} missing)"
@@ -196,11 +215,17 @@ def build_revised_table1():
     t1.loc[idx3, "STK11_Mut"] = f"{n_stk11}/{n_tot} ({100*n_stk11/n_tot:.1f}%; GDC WES: 18 W1, 14 W2)"
     t1.loc[idx3, "FollowUp_and_Events"] = "OS med 1.4 yr; 55/205 deaths (31 Wave-2; 100% GDC Stage & WES)"
 
-    # Fix Row 4 (SU2C-MARK): compute exact Age IQR live from SU2C_MARK_155_RNA_ICB_Master.csv (64.0 [57.0-71.0])
-    su2c_m = pd.read_csv(os.path.join(ROOT, r"results_SU2C_MARK_ICB\SU2C_MARK_155_RNA_ICB_Master.csv"))
-    s_age = pd.to_numeric(su2c_m["Patient_Age_at_Diagnosis"], errors="coerce").dropna()
-    idx4 = t1.index[t1["Cohort"].str.contains("SU2C-MARK")][0]
-    t1.loc[idx4, "Age_Years_Med_IQR"] = f"{s_age.median():.1f} ({s_age.quantile(0.25):.1f}-{s_age.quantile(0.75):.1f})"
+    # Fix Row 4 (SU2C-MARK): compute exact Age IQR live if external SU2C table available
+    su2c_p = resolve_input(
+        ["results_SU2C_MARK_ICB/SU2C_MARK_155_RNA_ICB_Master.csv", "SU2C_MARK_155_RNA_ICB_Master.csv"],
+        description="Optional SU2C-MARK RNA ICB master",
+        required=False,
+    )
+    if su2c_p is not None:
+        su2c_m = pd.read_csv(su2c_p)
+        s_age = pd.to_numeric(su2c_m["Patient_Age_at_Diagnosis"], errors="coerce").dropna()
+        idx4 = t1.index[t1["Cohort"].str.contains("SU2C-MARK")][0]
+        t1.loc[idx4, "Age_Years_Med_IQR"] = f"{s_age.median():.1f} ({s_age.quantile(0.25):.1f}-{s_age.quantile(0.75):.1f})"
 
     # Fix Row 6 (index 5): Sorin IMC Discovery — unify complete-covariate CD8-High n=208 KM & Cox
     idx6 = t1.index[t1["Cohort"].str.contains("Sorin et al. IMC Discovery")][0]
@@ -208,15 +233,22 @@ def build_revised_table1():
     t1.loc[idx6, "FollowUp_and_Events"] = "OS med 7.0 yr; 230/416 deaths (227/413 Cox; 108/208 CD8-High); 64/404 binary Prog (no PFS time)"
 
     # Fix Row 7 (index 6): Sorin IMC Val — clarify orthogonal binary Progression cohort (no OS)
-    idx7 = t1.index[t1["Cohort"].str.contains("Sorin et al. IMC Blind Val")][0]
+    idx7_hits = t1.index[t1["Cohort"].str.contains("Sorin et al. IMC Blind Val|Sorin et al. IMC Progression")]
+    idx7 = idx7_hits[0]
     t1.loc[idx7, "Cohort"] = "Sorin et al. IMC Progression Cohort (Nature 2023)"
     t1.loc[idx7, "FollowUp_and_Events"] = "15/60 binary progression events (no OS or time-to-progression)"
 
-    # Fix Row 8 (GEO ICB): compute exact RNA NR count live from GEO_All3_NSCLC_ICB_Samples_Master.csv (46/67 RNA NR)
-    geo_m = pd.read_csv(os.path.join(ROOT, r"results_GEO_ICB\GEO_All3_NSCLC_ICB_Samples_Master.csv"))
-    n_geo_nr = int((geo_m["Response"].astype(int) == 0).sum())
-    idx8 = t1.index[t1["Cohort"].str.contains("GEO")][0]
-    t1.loc[idx8, "FollowUp_and_Events"] = f"{n_geo_nr}/{len(geo_m)} RNA NR; GSE135222 21/27 PFS ev; GSE93157 LUAD 14/21 PFS ev"
+    # Fix Row 8 (GEO ICB): compute exact RNA NR count live if external GEO table available
+    geo_p = resolve_input(
+        ["results_GEO_ICB/GEO_All3_NSCLC_ICB_Samples_Master.csv", "GEO_All3_NSCLC_ICB_Samples_Master.csv"],
+        description="Optional GEO pooled ICB master",
+        required=False,
+    )
+    if geo_p is not None:
+        geo_m = pd.read_csv(geo_p)
+        n_geo_nr = int((geo_m["Response"].astype(int) == 0).sum())
+        idx8 = t1.index[t1["Cohort"].str.contains("GEO")][0]
+        t1.loc[idx8, "FollowUp_and_Events"] = f"{n_geo_nr}/{len(geo_m)} RNA NR; GSE135222 21/27 PFS ev; GSE93157 LUAD 14/21 PFS ev"
 
     # Fix Row 9 (index 8): GSE131907 — replace 'tLung' with 'primary LUAD'
     idx9 = t1.index[t1["Cohort"].str.contains("GSE131907")][0]
@@ -238,9 +270,9 @@ def build_revised_table1():
     })
 
     # Export CSV, MD, XLSX, DOCX
-    t1.to_csv(os.path.join(OUT_DIR, "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.csv"), index=False)
-    t1_pub.to_excel(os.path.join(OUT_DIR, "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.xlsx"), index=False)
-    with open(os.path.join(OUT_DIR, "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.md"), "w", encoding="utf-8") as f:
+    t1.to_csv(OUT_DIR / "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.csv", index=False)
+    t1_pub.to_excel(OUT_DIR / "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.xlsx", index=False)
+    with open(OUT_DIR / "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.md", "w", encoding="utf-8") as f:
         f.write("# Table 1. Clinical-Pathological Baseline Characteristics Across All Nine Multi-Modal LUAD Discovery and Validation Cohorts\n\n")
         f.write(df_to_md(t1_pub) + "\n")
     export_docx_table(
@@ -248,7 +280,7 @@ def build_revised_table1():
         "Synchronized after Stage IA3 coding repair (CPTAC-3 Stage III-IV 45/207 [21.7%]), GDC smoking-column alignment (78/203 known [38.4%]), full 207/207 official NCI GDC WES mutation retrieval, Sorin complete-covariate n=208 unification, and GSE131907 primary LUAD annotation.",
         "Abbreviations: AJCC, American Joint Committee on Cancer; FFPE, formalin-fixed paraffin-embedded; GDC, Genomic Data Commons; ICB, immune checkpoint blockade; IMC, imaging mass cytometry; IQR, interquartile range; LUAD, lung adenocarcinoma; MS, mass spectrometry; NR, not reported; OS, overall survival; PFS, progression-free survival; TMA, tissue microarray; WES, whole-exome sequencing; WSI, whole-slide image.",
         t1_pub,
-        os.path.join(OUT_DIR, "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.docx"),
+        str(OUT_DIR / "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.docx"),
         col_widths_in=[1.15, 1.30, 1.15, 0.72, 0.65, 0.72, 0.90, 0.80, 0.78, 0.75, 1.18],
         font_size=6.5,
     )
@@ -282,19 +314,32 @@ def clean_head(name):
 
 def build_new_table2():
     print("Building New Table 2 (Publication-Clean Pure UNI2-h Cross-Hospital Omics, Survival, Calibration & 5-Seed ICC)...", flush=True)
-    cv_abl = pd.read_csv(os.path.join(ANA_DIR, "01a_TCGA_5FoldCV_PureUNI2h_vs_LateFusion_Ablation.csv"))
-    w1_fdr = pd.read_csv(os.path.join(ANA_DIR, "02a_Wave1_CPTAC_Primary_vs_Secondary_FDR.csv"))
-    rna_fdr = pd.read_csv(os.path.join(ANA_DIR, "02b_Wave2_and_Full207_RNA_Primary_vs_Secondary_FDR.csv"))
-    dr2_fdr = pd.read_csv(os.path.join(ANA_DIR, "02c_Wave1_Incremental_DeltaR2_Primary_vs_Secondary_FDR.csv"))
-    cox_all = pd.read_csv(os.path.join(ANA_DIR, "03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv"))
-    int_tbl = pd.read_csv(os.path.join(ANA_DIR, "03b_CPTAC3_EGFR_WT_and_MutAdj_Interaction_Audit.csv"))
-    geno_tbl = pd.read_csv(os.path.join(ANA_DIR, "03e_CPTAC3_Genotype_Stratified_and_EGFRxExclusion_Interaction.csv"))
-    eg_cal = pd.read_csv(os.path.join(ANA_DIR, "04a_EGFR_Calibration_Summary.csv"))
-    os_cal = pd.read_csv(os.path.join(ANA_DIR, "04c_CPTAC3_OS_Calibration_IPCW_Brier.csv"))
-    icc_tbl = pd.read_csv(os.path.join(ANA_DIR, "04e_Phase2D_5Seed_ICC_Verified_Summary.csv"))
-    seed_tbl = pd.read_csv(os.path.join(ANA_DIR, "04f_Phase2D_5Seed_Extended_Downstream_Stability.csv"))
-    cp_os_dc = pd.read_csv(os.path.join(SH_DIR, "CPTAC3_205_Expanded_OS_Subgroups_Cindex_FDR.csv"))
-    cp207_raw = pd.read_csv(os.path.join(GPU_DIR, "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"))
+    cv_abl = _load_ana("01a_TCGA_5FoldCV_PureUNI2h_vs_LateFusion_Ablation.csv")
+    w1_fdr = _load_ana("02a_Wave1_CPTAC_Primary_vs_Secondary_FDR.csv")
+    rna_fdr = _load_ana("02b_Wave2_and_Full207_RNA_Primary_vs_Secondary_FDR.csv")
+    dr2_fdr = _load_ana("02c_Wave1_Incremental_DeltaR2_Primary_vs_Secondary_FDR.csv")
+    cox_all = _load_ana("03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv")
+    int_tbl = _load_ana("03b_CPTAC3_EGFR_WT_and_MutAdj_Interaction_Audit.csv")
+    geno_tbl = _load_ana("03e_CPTAC3_Genotype_Stratified_and_EGFRxExclusion_Interaction.csv")
+    eg_cal = _load_ana("04a_EGFR_Calibration_Summary.csv")
+    os_cal = _load_ana("04c_CPTAC3_OS_Calibration_IPCW_Brier.csv")
+    icc_tbl = _load_ana("04e_Phase2D_5Seed_ICC_Verified_Summary.csv")
+    seed_tbl = _load_ana("04f_Phase2D_5Seed_Extended_Downstream_Stability.csv")
+    cp_os_dc_p = resolve_input(
+        ["results_Statistical_Hardening/CPTAC3_205_Expanded_OS_Subgroups_Cindex_FDR.csv",
+         "CPTAC3_205_Expanded_OS_Subgroups_Cindex_FDR.csv"],
+        description="CPTAC-3 205 OS subgroups C-index table",
+        required=False,
+    )
+    if cp_os_dc_p is not None:
+        cp_os_dc = pd.read_csv(cp_os_dc_p)
+    else:
+        supp_p = resolve_input(
+            ["tables/Supplementary_Tables_S1_to_S8_Revised.xlsx", "Supplementary_Tables_S1_to_S8_Revised.xlsx"],
+            description="Bundled Supplementary Tables S1-S8 workbook (TableS8n_CPTAC205_OS fallback)",
+        )
+        cp_os_dc = pd.read_excel(supp_p, sheet_name="TableS8n_CPTAC205_OS")
+    cp207_raw = _load_gpu("CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv")
 
     # Compute exact unrounded Wave-2 CD8 CTL rho & exact Wave-2 Schoenfeld Global PH P directly from raw data
     def _z(s):
@@ -619,18 +664,18 @@ def build_new_table2():
     df_2c = pd.DataFrame(rows_2c)
 
     # Save CSVs & multi-sheet Excel
-    df_2a.to_csv(os.path.join(OUT_DIR, "Table2A_PureUNI2h_CrossHospital_Omics_and_DeltaR2.csv"), index=False)
-    df_2b.to_csv(os.path.join(OUT_DIR, "Table2B_PureUNI2h_Multivariable_Survival_Confounding_PH.csv"), index=False)
-    df_2c.to_csv(os.path.join(OUT_DIR, "Table2C_TRIPOD_Calibration_and_5Seed_ICC_Stability.csv"), index=False)
+    df_2a.to_csv(OUT_DIR / "Table2A_PureUNI2h_CrossHospital_Omics_and_DeltaR2.csv", index=False)
+    df_2b.to_csv(OUT_DIR / "Table2B_PureUNI2h_Multivariable_Survival_Confounding_PH.csv", index=False)
+    df_2c.to_csv(OUT_DIR / "Table2C_TRIPOD_Calibration_and_5Seed_ICC_Stability.csv", index=False)
 
-    xlsx_p = os.path.join(OUT_DIR, "Table2_PureUNI2h_CrossHospital_Omics_Survival_Master.xlsx")
+    xlsx_p = OUT_DIR / "Table2_PureUNI2h_CrossHospital_Omics_Survival_Master.xlsx"
     with pd.ExcelWriter(xlsx_p, engine="openpyxl") as w:
         df_2a.to_excel(w, sheet_name="2A_CV_Omics_DeltaR2", index=False)
         df_2b.to_excel(w, sheet_name="2B_Multivar_OS_Conf_PH", index=False)
         df_2c.to_excel(w, sheet_name="2C_Calibration_5SeedICC", index=False)
 
     # Save unified Markdown
-    md_p = os.path.join(OUT_DIR, "Table2_PureUNI2h_CrossHospital_Omics_Survival_Master.md")
+    md_p = OUT_DIR / "Table2_PureUNI2h_CrossHospital_Omics_Survival_Master.md"
     with open(md_p, "w", encoding="utf-8") as f:
         f.write("# Table 2. Comprehensive Quantitative Summary of Locked Pure UNI2-h Cross-Hospital Multi-Omic Prediction, Multivariable Survival Sensitivity, Calibration, and 5-Seed Sampling Stability\n\n")
         f.write("## Table 2A. TCGA Internal 5-Fold CV Ablation (n=462) and Locked Blind External CPTAC-3 Wave-1 Mass-Spec (n=99), Held-Out Wave-2 RNA/WES (n=108), and Full-207 Transfer\n\n")
@@ -686,7 +731,7 @@ def build_new_table2():
     pf.paragraph_format.space_before = Pt(4)
     rf = pf.add_run("All continuous Cox HRs are standardized per 1-SD (penalizer=0.01) unless labeled Median-Split. Family BH-FDR q-values in Part A were computed separately for Primary 1:1 Target Heads vs. Secondary Constituent Proteins/Genes. All 38 H&E multivariable Cox models in Table 2B and all 44 cross-cohort core PH audit models in Supplementary Table S8x satisfied the Schoenfeld residual proportional hazards assumption (Global PH P = 0.077-0.999 across Table 2B and Supplementary Table S8x). 5-seed ICC(2,1) reflects five independent 256-tile random draws (seeds 42, 101, 202, 303, 404) across all 207 CPTAC-3 whole-slide images.")
     rf.font.name = "Arial"; rf.font.size = Pt(6.6); rf.font.color.rgb = RGBColor(90, 90, 90)
-    doc.save(os.path.join(OUT_DIR, "Table2_PureUNI2h_CrossHospital_Omics_Survival_Master.docx"))
+    doc.save(str(OUT_DIR / "Table2_PureUNI2h_CrossHospital_Omics_Survival_Master.docx"))
     print(f"  [SAVED] Table 2 (3 CSVs + Master XLSX/MD/DOCX: {len(df_2a)} + {len(df_2b)} + {len(df_2c)} rows)", flush=True)
 
 

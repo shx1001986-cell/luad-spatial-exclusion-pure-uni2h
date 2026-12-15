@@ -19,7 +19,9 @@ svg.fonttype='none', 600 DPI LZW TIFF + 300 DPI PNG + PDF + SVG + SourceData):
       (c) [Bottom-Right] 207-Slide 5-Seed 256-Tile ICC(2,1) (All 207 vs 98 Ultra-Large Slides) + 5-Seed Downstream HR Stability
 """
 import os
+import sys
 import warnings
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from lifelines import KaplanMeierFitter
@@ -28,6 +30,9 @@ import matplotlib as mpl
 mpl.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _repo_paths import resolve_input, resolve_output_dir
 
 warnings.filterwarnings("ignore")
 
@@ -63,11 +68,22 @@ C = {
     "light":     "#CFCECE",
 }
 
-ROOT = os.environ.get("LUAD_DATA_ROOT", "./data")
-ANA_DIR = os.path.join(ROOT, r"revision_workspace\02_new_analyses")
-GPU_DIR = os.path.join(ROOT, "results_GPU40x_MIL")
-OUT_DIR = os.path.join(ROOT, r"revision_workspace\03_figures_tables")
-os.makedirs(OUT_DIR, exist_ok=True)
+OUT_DIR = resolve_output_dir("03_figures_tables")
+
+
+def _load_ana(name):
+    return pd.read_csv(resolve_input(
+        [f"revision_workspace/02_new_analyses/{name}", name],
+        description=name,
+        prefer_output_subdir="02_new_analyses",
+    ))
+
+
+def _load_gpu(name):
+    return pd.read_csv(resolve_input(
+        [f"results_GPU40x_MIL/{name}", name],
+        description=name,
+    ))
 
 
 def add_panel_label(ax, lbl, x=-0.12, y=1.08):
@@ -75,7 +91,7 @@ def add_panel_label(ax, lbl, x=-0.12, y=1.08):
 
 
 def save_pub(fig, stem):
-    base = os.path.join(OUT_DIR, stem)
+    base = OUT_DIR / stem
     fig.savefig(f"{base}.pdf", bbox_inches="tight")
     fig.savefig(f"{base}.svg", bbox_inches="tight")
     fig.savefig(f"{base}.png", dpi=300, bbox_inches="tight")
@@ -95,12 +111,12 @@ def fmt_p(p):
 # ==============================================================================
 def build_supp_fig_s1(sd_sheets):
     print("Building Supplementary Figure S1 (TRIPOD+AI Calibration & DCA)...", flush=True)
-    eg_sum  = pd.read_csv(os.path.join(ANA_DIR, "04a_EGFR_Calibration_Summary.csv"))
-    eg_bins = pd.read_csv(os.path.join(ANA_DIR, "04a_EGFR_Calibration_Bins.csv"))
-    eg_dca  = pd.read_csv(os.path.join(ANA_DIR, "04b_EGFR_Decision_Curve_Analysis.csv"))
-    os_sum  = pd.read_csv(os.path.join(ANA_DIR, "04c_CPTAC3_OS_Calibration_IPCW_Brier.csv"))
-    os_bins = pd.read_csv(os.path.join(ANA_DIR, "04c_CPTAC3_OS_Calibration_TertileBins.csv"))
-    os_dca  = pd.read_csv(os.path.join(ANA_DIR, "04d_CPTAC3_OS_Decision_Curve_Analysis.csv"))
+    eg_sum  = _load_ana("04a_EGFR_Calibration_Summary.csv")
+    eg_bins = _load_ana("04a_EGFR_Calibration_Bins.csv")
+    eg_dca  = _load_ana("04b_EGFR_Decision_Curve_Analysis.csv")
+    os_sum  = _load_ana("04c_CPTAC3_OS_Calibration_IPCW_Brier.csv")
+    os_bins = _load_ana("04c_CPTAC3_OS_Calibration_TertileBins.csv")
+    os_dca  = _load_ana("04d_CPTAC3_OS_Decision_Curve_Analysis.csv")
 
     fig = plt.figure(figsize=(15.4, 11.4))
     gs = fig.add_gridspec(2, 2, wspace=0.28, hspace=0.34)
@@ -234,13 +250,13 @@ def build_supp_fig_s1(sd_sheets):
 # ==============================================================================
 def build_supp_fig_s2(sd_sheets):
     print("Building Supplementary Figure S2 (Mutation/Histology Cox Sensitivity, EGFR-WT & 5-Seed ICC)...", flush=True)
-    cox_all = pd.read_csv(os.path.join(ANA_DIR, "03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv"))
-    int_tbl = pd.read_csv(os.path.join(ANA_DIR, "03b_CPTAC3_EGFR_WT_and_MutAdj_Interaction_Audit.csv"))
-    geno_tbl = pd.read_csv(os.path.join(ANA_DIR, "03e_CPTAC3_Genotype_Stratified_and_EGFRxExclusion_Interaction.csv"))
-    icc_tbl = pd.read_csv(os.path.join(ANA_DIR, "04e_Phase2D_5Seed_ICC_Verified_Summary.csv"))
-    seed_tbl = pd.read_csv(os.path.join(ANA_DIR, "04f_Phase2D_5Seed_Extended_Downstream_Stability.csv"))
-    cp207 = pd.read_csv(os.path.join(GPU_DIR, "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv")).set_index("patientId")
-    wes207 = pd.read_csv(os.path.join(ANA_DIR, "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv")).set_index("patientId")
+    cox_all = _load_ana("03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv")
+    int_tbl = _load_ana("03b_CPTAC3_EGFR_WT_and_MutAdj_Interaction_Audit.csv")
+    geno_tbl = _load_ana("03e_CPTAC3_Genotype_Stratified_and_EGFRxExclusion_Interaction.csv")
+    icc_tbl = _load_ana("04e_Phase2D_5Seed_ICC_Verified_Summary.csv")
+    seed_tbl = _load_ana("04f_Phase2D_5Seed_Extended_Downstream_Stability.csv")
+    cp207 = _load_gpu("CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv").set_index("patientId")
+    wes207 = _load_ana("03a_CPTAC3_207_Official_GDC_WES_Mutations.csv").set_index("patientId")
 
     fig = plt.figure(figsize=(18.2, 11.8))
     gs = fig.add_gridspec(2, 2, width_ratios=[1.22, 1.0], wspace=0.34, hspace=0.36)
@@ -433,7 +449,7 @@ def main():
     sd_sheets = {}
     build_supp_fig_s1(sd_sheets)
     build_supp_fig_s2(sd_sheets)
-    sd_path = os.path.join(OUT_DIR, "SourceData_Supplementary_Figures_S1_S2.xlsx")
+    sd_path = OUT_DIR / "SourceData_Supplementary_Figures_S1_S2.xlsx"
     with pd.ExcelWriter(sd_path, engine="openpyxl") as w:
         for nm, df in sd_sheets.items():
             df.to_excel(w, sheet_name=nm[:31], index=False)

@@ -22,9 +22,11 @@ Revision Analysis Task 3:
 """
 
 import os
+import sys
 import time
 import json
 import warnings
+from pathlib import Path
 import requests
 import numpy as np
 import pandas as pd
@@ -32,13 +34,12 @@ from scipy import stats
 from lifelines import CoxPHFitter
 from lifelines.statistics import proportional_hazard_test
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _repo_paths import resolve_input, resolve_output_dir
+
 warnings.filterwarnings("ignore")
 
-ROOT = os.environ.get("LUAD_DATA_ROOT", "./data")
-E_ARCH = os.environ.get("LUAD_ARCHIVE_ROOT", "./data_archive")
-GPU_DIR = os.path.join(ROOT, "results_GPU40x_MIL")
-OUT_DIR = os.path.join(ROOT, r"revision_workspace\02_new_analyses")
-os.makedirs(OUT_DIR, exist_ok=True)
+OUT_DIR = resolve_output_dir("02_new_analyses")
 
 
 def zscore(s):
@@ -88,10 +89,20 @@ def fit_cox_with_ph(df, dur_col, ev_col, pred_col, cov_cols, penalizer=0.01):
 
 def fetch_cptac3_207_gdc_wes_mutations(cp207, cp110):
     """Fetch official NCI GDC open-access WES sequencing status & non-silent driver mutations for all 207 CPTAC-3 cases."""
-    cache_p = os.path.join(OUT_DIR, "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv")
-    if os.path.exists(cache_p):
-        print(f"[CACHE] Loading {cache_p}")
-        return pd.read_csv(cache_p)
+    cached = resolve_input(
+        ["revision_workspace/02_new_analyses/03a_CPTAC3_207_Official_GDC_WES_Mutations.csv",
+         "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv"],
+        description="Cached GDC WES mutations",
+        required=False,
+        prefer_output_subdir="02_new_analyses",
+    )
+    cache_p = OUT_DIR / "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv"
+    if cached is not None and cached.exists():
+        print(f"[CACHE] Loading {cached}")
+        df_cached = pd.read_csv(cached)
+        if cached.resolve() != cache_p.resolve():
+            df_cached.to_csv(cache_p, index=False)
+        return df_cached
 
     ids207 = cp207["patientId"].tolist()
     sess = requests.Session()
@@ -181,8 +192,14 @@ def fetch_cptac3_207_gdc_wes_mutations(cp207, cp110):
 
 
 def run_all_confounding_and_ph():
-    cp207 = pd.read_csv(os.path.join(GPU_DIR, "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"))
-    cp110 = pd.read_csv(os.path.join(ROOT, r"results_CPTAC_Proteogenomics\CPTAC_LUAD_110_Proteogenomics_Master.csv"))
+    cp207 = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv", "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"],
+        description="CPTAC-3 207 Pure UNI2-h per-patient predictions",
+    ))
+    cp110 = pd.read_csv(resolve_input(
+        ["results_CPTAC_Proteogenomics/CPTAC_LUAD_110_Proteogenomics_Master.csv", "CPTAC_LUAD_110_Proteogenomics_Master.csv"],
+        description="CPTAC-LUAD 110 proteogenomics master table",
+    ))
     gdc_mut = fetch_cptac3_207_gdc_wes_mutations(cp207, cp110)
 
     # Merge official GDC WES mutations + Wave-1 WHO histology into CPTAC-3 207
@@ -328,16 +345,25 @@ def run_all_confounding_and_ph():
                     record("CPTAC3_Interaction", sub_lbl, eg_mode, f"{h_lbl} x CD8-High", "Per 1-SD x Binary CD8-High", r_int, is_core_ph=True)
 
     df_int = pd.DataFrame(int_rows)
-    df_int.to_csv(os.path.join(OUT_DIR, "03b_CPTAC3_EGFR_WT_and_MutAdj_Interaction_Audit.csv"), index=False)
+    df_int.to_csv(OUT_DIR / "03b_CPTAC3_EGFR_WT_and_MutAdj_Interaction_Audit.csv", index=False)
     print(df_int[["Cohort_Subset", "Exclusion_Head", "N_Total", "Deaths_Total", "Interaction_HR", "Interaction_P", "CD8High_AdjHR", "CD8High_P", "CD8Low_AdjHR", "CD8Low_P"]].to_string(index=False))
 
     # =========================================================================
     # C. TCGA-LUAD STRICT OOF (n=432 OS / n=400 DSS) MUTATION + HISTOLOGY + THERAPY COX
     # =========================================================================
     print("\n=== PART C: TCGA-LUAD Strict OOF OS (n=432) & DSS (n=400) Mutation + Histology + Therapy Adjusted Cox ===")
-    tc_oof = pd.read_csv(os.path.join(GPU_DIR, "TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv"))
-    tc_full = pd.read_csv(os.path.join(ROOT, r"results_HE_Pathomics_Full\TCGA_Full_HE_Discovery_Master.csv"))
-    tc_cm = pd.read_csv(os.path.join(E_ARCH, r"04_单细胞与Visium空间转录组原始数据\gse131907_tcga_luad_raw\TCGA_LUAD_clinicalMatrix.tsv"), sep="\t")
+    tc_oof = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv", "TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv"],
+        description="TCGA Pure UNI2-h 5-fold CV OOF predictions",
+    ))
+    tc_full = pd.read_csv(resolve_input(
+        ["results_HE_Pathomics_Full/TCGA_Full_HE_Discovery_Master.csv", "TCGA_Full_HE_Discovery_Master.csv"],
+        description="TCGA full H&E discovery master table",
+    ))
+    tc_cm = pd.read_csv(resolve_input(
+        ["gse131907_tcga_luad_raw/TCGA_LUAD_clinicalMatrix.tsv", "TCGA_LUAD_clinicalMatrix.tsv"],
+        description="UCSC Xena TCGA-LUAD clinicalMatrix.tsv",
+    ), sep="\t")
     tc_cm["patientId"] = tc_cm["sampleID"].astype(str).str[:12]
     # Primary tumor rows (-01) preferred per patient
     tc_cm["is_01"] = tc_cm["sampleID"].astype(str).str.endswith("-01").astype(int)
@@ -396,7 +422,10 @@ def run_all_confounding_and_ph():
     # D. SORIN IMC DISCOVERY (n=413 & CD8-HIGH n=208) SCHOENFELD PH AUDIT
     # =========================================================================
     print("\n=== PART D: Sorin IMC Discovery (n=413 & CD8-High n=208) Schoenfeld PH Assumption Audit ===")
-    d416 = pd.read_csv(os.path.join(ROOT, r"results_Sorin_IMC_416\Sorin2023_Discovery416_Spatial_Master.csv"))
+    d416 = pd.read_csv(resolve_input(
+        ["results_Sorin_IMC_416/Sorin2023_Discovery416_Spatial_Master.csv", "Sorin2023_Discovery416_Spatial_Master.csv"],
+        description="Sorin 2023 IMC Discovery 416 spatial master",
+    ))
     d416["CN13"] = d416["CN1_NONE_NONE"] + d416["CN3_Endothelialcell_Endothelialcell"]
     d416["CN_TLS_Combo"] = zscore(d416["CN13"]) - zscore(d416["Boundary30um_Bcell_Pct"])
     cov_s = ["Stage_III_IV", "Age_ge75", "Female", "NonSmoker", "Pat_Papillary", "Pat_Acinar", "Pat_Micropapillary", "Pat_Solid", "Dens_Tc_z"]
@@ -417,8 +446,8 @@ def run_all_confounding_and_ph():
 
     df_cox = pd.DataFrame(cox_rows)
     df_ph = pd.DataFrame(ph_rows)
-    df_cox.to_csv(os.path.join(OUT_DIR, "03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv"), index=False)
-    df_ph.to_csv(os.path.join(OUT_DIR, "03d_All_Core_Cox_Schoenfeld_PH_Tests.csv"), index=False)
+    df_cox.to_csv(OUT_DIR / "03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv", index=False)
+    df_ph.to_csv(OUT_DIR / "03d_All_Core_Cox_Schoenfeld_PH_Tests.csv", index=False)
 
     print("\n--- Summary: CPTAC-3 & TCGA Confounding-Adjusted ECM-CAF / TIDE / SEF-5 ---")
     key_m = df_cox[(df_cox["HR_Scale"] == "Per 1-SD (continuous Z)") & (df_cox["Predictor"].isin(["ECM-CAF Exclusion", "TIDE Exclusion", "SEF-5 Signature"])) & (df_cox["Cohort"].isin(["CPTAC3_Expanded", "CPTAC3_Wave1", "TCGA_OOF_OS", "TCGA_OOF_DSS"]))]

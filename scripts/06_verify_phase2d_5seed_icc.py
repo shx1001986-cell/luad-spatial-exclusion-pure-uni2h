@@ -8,7 +8,9 @@ Outputs:
   - revision_workspace/02_new_analyses/04g_Phase2D_Slide_Sampling_Coverage_Audit.csv
 """
 import os
+import sys
 import warnings
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -16,11 +18,12 @@ from sklearn.metrics import roc_auc_score
 from lifelines import CoxPHFitter
 import statsmodels.api as sm
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _repo_paths import resolve_input, resolve_output_dir
+
 warnings.filterwarnings("ignore")
 
-ROOT = os.environ.get("LUAD_DATA_ROOT", "./data")
-OUT_DIR = os.path.join(ROOT, "revision_workspace", "02_new_analyses")
-P2D_DIR = os.path.join(OUT_DIR, "phase2d_5seed_icc")
+OUT_DIR = resolve_output_dir("02_new_analyses")
 
 HEADS = [
     "Exclusion_ECM_CAF",
@@ -93,16 +96,72 @@ def main():
     print("FORENSIC AUDIT: PHASE II-D 256-TILE 5-SEED ICC & EXTENDED DOWNSTREAM STABILITY")
     print("=" * 80)
 
-    # 1. Load all inputs
-    df_pred = pd.read_csv(os.path.join(P2D_DIR, "CPTAC3_256Tile_5Seed_PerSlide_Predictions.csv"))
-    df_ovlp = pd.read_csv(os.path.join(P2D_DIR, "CPTAC3_256Tile_5Seed_SlideTileOverlap_Audit.csv"))
-    df_colab_icc = pd.read_csv(os.path.join(P2D_DIR, "CPTAC3_256Tile_5Seed_ICC_and_Spearman_Summary.csv"))
-    df_anchor = pd.read_csv(os.path.join(P2D_DIR, "CPTAC3_207_Anchor_CachedBag_Predictions.csv")).set_index("patientId")
-    df_fid = pd.read_csv(os.path.join(P2D_DIR, "Phase2D_Model_Fidelity_vs_Phase2C.csv"))
+    # 1. Load all inputs (core inputs bundled in source_data/; Wave-1 MS tables optional for Tier 2)
+    df_pred = pd.read_csv(resolve_input(
+        ["revision_workspace/02_new_analyses/phase2d_5seed_icc/CPTAC3_256Tile_5Seed_PerSlide_Predictions.csv",
+         "phase2d_5seed_icc/CPTAC3_256Tile_5Seed_PerSlide_Predictions.csv",
+         "CPTAC3_256Tile_5Seed_PerSlide_Predictions.csv"],
+        description="5-seed per-slide predictions",
+    ))
+    df_ovlp = pd.read_csv(resolve_input(
+        ["revision_workspace/02_new_analyses/phase2d_5seed_icc/CPTAC3_256Tile_5Seed_SlideTileOverlap_Audit.csv",
+         "phase2d_5seed_icc/CPTAC3_256Tile_5Seed_SlideTileOverlap_Audit.csv",
+         "CPTAC3_256Tile_5Seed_SlideTileOverlap_Audit.csv"],
+        description="5-seed slide tile overlap audit",
+    ))
+    df_colab_icc = pd.read_csv(resolve_input(
+        ["revision_workspace/02_new_analyses/phase2d_5seed_icc/CPTAC3_256Tile_5Seed_ICC_and_Spearman_Summary.csv",
+         "phase2d_5seed_icc/CPTAC3_256Tile_5Seed_ICC_and_Spearman_Summary.csv",
+         "CPTAC3_256Tile_5Seed_ICC_and_Spearman_Summary.csv"],
+        description="5-seed ICC summary",
+    ))
+    df_anchor = pd.read_csv(resolve_input(
+        ["revision_workspace/02_new_analyses/phase2d_5seed_icc/CPTAC3_207_Anchor_CachedBag_Predictions.csv",
+         "phase2d_5seed_icc/CPTAC3_207_Anchor_CachedBag_Predictions.csv",
+         "CPTAC3_207_Anchor_CachedBag_Predictions.csv"],
+        description="5-seed anchor cached-bag predictions",
+    )).set_index("patientId")
+    df_fid = pd.read_csv(resolve_input(
+        ["revision_workspace/02_new_analyses/phase2d_5seed_icc/Phase2D_Model_Fidelity_vs_Phase2C.csv",
+         "phase2d_5seed_icc/Phase2D_Model_Fidelity_vs_Phase2C.csv",
+         "Phase2D_Model_Fidelity_vs_Phase2C.csv"],
+        description="Phase 2D model fidelity vs Phase 2C",
+    ))
 
-    df_p2c = pd.read_csv(os.path.join(ROOT, "results_GPU40x_MIL", "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv")).set_index("patientId")
-    df_w1 = pd.read_csv(os.path.join(ROOT, "colab_phase2_bundle", "CPTAC_FullModel_BlindTest_Master_Clean.csv")).set_index("patientId")
-    df_wes = pd.read_csv(os.path.join(OUT_DIR, "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv")).set_index("patientId")
+    df_p2c = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv",
+         "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"],
+        description="CPTAC-3 207 locked Pure UNI2-h predictions",
+    )).set_index("patientId")
+    df_wes = pd.read_csv(resolve_input(
+        ["revision_workspace/02_new_analyses/03a_CPTAC3_207_Official_GDC_WES_Mutations.csv",
+         "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv"],
+        description="CPTAC-3 207 official GDC WES mutations",
+        prefer_output_subdir="02_new_analyses",
+    )).set_index("patientId")
+
+    w1_path = resolve_input(
+        ["colab_phase2_bundle/CPTAC_FullModel_BlindTest_Master_Clean.csv",
+         "CPTAC_FullModel_BlindTest_Master_Clean.csv"],
+        description="Optional external Wave-1 mass-spectrometry table",
+        required=False,
+    )
+    cp110_path = resolve_input(
+        ["results_CPTAC_Proteogenomics/CPTAC_LUAD_110_Proteogenomics_Master.csv",
+         "CPTAC_LUAD_110_Proteogenomics_Master.csv"],
+        description="Optional external CPTAC-LUAD 110 proteogenomics master table",
+        required=False,
+    )
+    has_external_ms = (w1_path is not None) and (cp110_path is not None)
+    if not has_external_ms:
+        print(
+            "[INFO] External Wave-1 mass-spectrometry tables (CPTAC_FullModel_BlindTest_Master_Clean.csv / "
+            "CPTAC_LUAD_110_Proteogenomics_Master.csv) were not found.\n"
+            "       Running Tier 1 Core Mode (all 207-slide ICC, >=1k/>=5k subsets, anchor fidelity, "
+            "EGFR AUC, Wave-2 RNA, and full CPTAC-3 OS / CD8-High / EGFR-WT 5-seed stability).\n"
+            "       Optional Wave-1 MS protein & 7-covariate Delta-R2 sub-checks will be skipped "
+            "(see DATA_SOURCES.md and set LUAD_DATA_ROOT for full Tier 2 re-run)."
+        )
 
     # 2. Structural Integrity Checks
     n_rows = len(df_pred)
@@ -153,7 +212,7 @@ def main():
             "Mean": round(float(s.mean()), 4),
         })
     df_cov = pd.DataFrame(cov_rows)
-    df_cov.to_csv(os.path.join(OUT_DIR, "04g_Phase2D_Slide_Sampling_Coverage_Audit.csv"), index=False)
+    df_cov.to_csv(OUT_DIR / "04g_Phase2D_Slide_Sampling_Coverage_Audit.csv", index=False)
     print(f"\n[Coverage Audit] Slides with min_tiles_drawn < 256: {n_lt256}/207; >=256 & Cand>=1000: {n_ge1000}/207; >=256 & Cand>=5000: {n_ge5000}/207")
     print(df_cov.to_string(index=False))
     if n_lt256 > 0:
@@ -240,7 +299,7 @@ def main():
             })
 
     df_ver = pd.DataFrame(verified_rows)
-    df_ver.to_csv(os.path.join(OUT_DIR, "04e_Phase2D_5Seed_ICC_Verified_Summary.csv"), index=False)
+    df_ver.to_csv(OUT_DIR / "04e_Phase2D_5Seed_ICC_Verified_Summary.csv", index=False)
     print(f"\n[ICC Independent Recomputation] Max discrepancy vs Colab CSV = {max_icc_discrepancy:.6f} (PASS <= 1e-4)")
     assert max_icc_discrepancy <= 1.01e-4, f"Discrepancy too high: {max_icc_discrepancy}"
 
@@ -255,28 +314,33 @@ def main():
     ]].to_string(index=False))
 
     # 6. Extended Downstream Multi-Omic, EGFR, Delta-R2, Mutation-Adjusted OS & EGFR-WT Stability Audit
-    # Build unified clinical + WES + Wave1 MS + RNA base table
+    # Build unified clinical + WES (+ optional Wave-1 MS) + RNA base table
     base = df_p2c.copy()
-    for col in ["GDC_Mut_EGFR", "GDC_Mut_KRAS", "GDC_Mut_STK11", "GDC_Mut_TP53", "DOMINANT_HISTOLOGICAL_SUBTYPE"]:
-        base[col] = df_wes.loc[base.index, col]
+    for col in ["GDC_Mut_EGFR", "GDC_Mut_KRAS", "GDC_Mut_STK11", "GDC_Mut_TP53", "Gillette_Mut_EGFR", "DOMINANT_HISTOLOGICAL_SUBTYPE"]:
+        if col in df_wes.columns:
+            base[col] = df_wes.loc[base.index, col]
 
-    # Wave-1 covariates for exact 7-cov Delta R2 (N=92 GDC Stage, matching 02c_Wave1_Incremental_DeltaR2)
-    cp110 = pd.read_csv(os.path.join(ROOT, "results_CPTAC_Proteogenomics", "CPTAC_LUAD_110_Proteogenomics_Master.csv")).set_index("patientId")
-    w1_cols = [c for c in ["Prot_Exclusion_ECM_CAF", "Prot_CD8_Effector_CTL", "Prot_Pericyte_Vascular_CAF",
-                           "Prot_Epi_CD44v_Surrogate", "Prot_HIR_CAF_5Gene", "Prot_LOXL2", "Prot_FAP", "Prot_POSTN", "Prot_COL11A1",
-                           "Mut_EGFR", "Mut_KRAS", "Mut_STK11"] if c in df_w1.columns]
-    base_w1 = base.join(df_w1[w1_cols], how="left")
-    base_w1 = base_w1.join(cp110[["SMOKING_STATUS", "REGION_OF_ORIGIN", "TSNET PURITY"]], how="left")
-    base_w1["Hist_Acinar"] = (base_w1["DOMINANT_HISTOLOGICAL_SUBTYPE"].astype(str).str.lower() == "acinar").astype(float)
-    base_w1["Hist_Solid"] = (base_w1["DOMINANT_HISTOLOGICAL_SUBTYPE"].astype(str).str.lower() == "solid").astype(float)
-    base_w1["Hist_Papillary"] = (base_w1["DOMINANT_HISTOLOGICAL_SUBTYPE"].astype(str).str.lower() == "papillary").astype(float)
-    base_w1["Purity"] = pd.to_numeric(base_w1["TSNET PURITY"], errors="coerce")
-    base_w1["Smoker_Bin"] = base_w1["SMOKING_STATUS"].fillna("").astype(str).str.lower().apply(
-        lambda s: 0.0 if ("non" in s or "never" in s) else (1.0 if ("smok" in s or "curr" in s or "form" in s) else np.nan)
-    )
-    base_w1["Asian_Bin"] = base_w1["REGION_OF_ORIGIN"].fillna("").astype(str).str.lower().apply(
-        lambda s: 1.0 if any(k in s for k in ["asia", "china", "taiwan", "vietnam", "korea", "japan"]) else (0.0 if s not in ("nan", "") else np.nan)
-    )
+    if has_external_ms:
+        df_w1 = pd.read_csv(w1_path).set_index("patientId")
+        cp110 = pd.read_csv(cp110_path).set_index("patientId")
+        w1_cols = [c for c in ["Prot_Exclusion_ECM_CAF", "Prot_CD8_Effector_CTL", "Prot_Pericyte_Vascular_CAF",
+                               "Prot_Epi_CD44v_Surrogate", "Prot_HIR_CAF_5Gene", "Prot_LOXL2", "Prot_FAP", "Prot_POSTN", "Prot_COL11A1",
+                               "Mut_EGFR", "Mut_KRAS", "Mut_STK11"] if c in df_w1.columns]
+        base_w1 = base.join(df_w1[w1_cols], how="left")
+        base_w1 = base_w1.join(cp110[["SMOKING_STATUS", "REGION_OF_ORIGIN", "TSNET PURITY"]], how="left")
+        base_w1["Hist_Acinar"] = (base_w1["DOMINANT_HISTOLOGICAL_SUBTYPE"].astype(str).str.lower() == "acinar").astype(float)
+        base_w1["Hist_Solid"] = (base_w1["DOMINANT_HISTOLOGICAL_SUBTYPE"].astype(str).str.lower() == "solid").astype(float)
+        base_w1["Hist_Papillary"] = (base_w1["DOMINANT_HISTOLOGICAL_SUBTYPE"].astype(str).str.lower() == "papillary").astype(float)
+        base_w1["Purity"] = pd.to_numeric(base_w1["TSNET PURITY"], errors="coerce")
+        base_w1["Smoker_Bin"] = base_w1["SMOKING_STATUS"].fillna("").astype(str).str.lower().apply(
+            lambda s: 0.0 if ("non" in s or "never" in s) else (1.0 if ("smok" in s or "curr" in s or "form" in s) else np.nan)
+        )
+        base_w1["Asian_Bin"] = base_w1["REGION_OF_ORIGIN"].fillna("").astype(str).str.lower().apply(
+            lambda s: 1.0 if any(k in s for k in ["asia", "china", "taiwan", "vietnam", "korea", "japan"]) else (0.0 if s not in ("nan", "") else np.nan)
+        )
+    else:
+        base_w1 = base.copy()
+        base_w1["Mut_EGFR"] = base_w1["Gillette_Mut_EGFR"]
 
     runs = [("Orig_Phase2C_LockedCSV", df_p2c[[f"PureUNI2h_{h}" for h in HEADS]].rename(columns={f"PureUNI2h_{h}": h for h in HEADS}))]
     runs.append(("Phase2D_L4_Anchor_CachedBag", df_anchor[HEADS]))
@@ -290,15 +354,19 @@ def main():
         for h in HEADS:
             m[f"P_{h}"] = pmat.loc[m.index, h]
 
-        # Wave-1 MS (n=99)
-        w1 = m[m["cptac3_wave"] == "Wave1_Discovery99_MS"].dropna(subset=["Prot_Exclusion_ECM_CAF"])
-        r_w1_ecm = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_Exclusion_ECM_CAF"]).statistic)
-        r_w1_cd8 = float(stats.spearmanr(w1["P_CD8_Effector_CTL"], w1["Prot_CD8_Effector_CTL"]).statistic)
-        r_w1_peri = float(stats.spearmanr(w1["P_Grout_MYH11_CAF"], w1["Prot_Pericyte_Vascular_CAF"]).statistic)
-        r_w1_loxl2 = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_LOXL2"]).statistic)
-        r_w1_fap = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_FAP"]).statistic)
-        r_w1_postn = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_POSTN"]).statistic)
-        r_w1_col11 = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_COL11A1"]).statistic)
+        # Wave-1 MS (n=99, only when optional external CPTAC-110 proteomics tables are present)
+        if has_external_ms:
+            w1 = m[m["cptac3_wave"] == "Wave1_Discovery99_MS"].dropna(subset=["Prot_Exclusion_ECM_CAF"])
+            r_w1_ecm = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_Exclusion_ECM_CAF"]).statistic)
+            r_w1_cd8 = float(stats.spearmanr(w1["P_CD8_Effector_CTL"], w1["Prot_CD8_Effector_CTL"]).statistic)
+            r_w1_peri = float(stats.spearmanr(w1["P_Grout_MYH11_CAF"], w1["Prot_Pericyte_Vascular_CAF"]).statistic)
+            r_w1_loxl2 = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_LOXL2"]).statistic)
+            r_w1_fap = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_FAP"]).statistic)
+            r_w1_postn = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_POSTN"]).statistic)
+            r_w1_col11 = float(stats.spearmanr(w1["P_Exclusion_ECM_CAF"], w1["Prot_COL11A1"]).statistic)
+        else:
+            w1 = m[m["cptac3_wave"] == "Wave1_Discovery99_MS"].copy()
+            r_w1_ecm = r_w1_cd8 = r_w1_peri = r_w1_loxl2 = r_w1_fap = r_w1_postn = r_w1_col11 = np.nan
 
         # Blind EGFR AUCs: Wave-1 (Gillette n=99 & GDC n=99), Wave-2 Unseen (GDC n=108), Full 207 (GDC n=207)
         w1_egfr_gil = w1.dropna(subset=["Mut_EGFR"])
@@ -316,15 +384,18 @@ def main():
         r_w2_peri = float(stats.spearmanr(w2["P_Grout_MYH11_CAF"], w2["GDC_Pericyte_Vascular_CAF"]).statistic)
 
         # Wave-1 7-Covariate Delta R2 (GDC Stage, N=92, exact match to 02c)
-        cov7_gdc = ["Hist_Acinar", "Hist_Solid", "Hist_Papillary", "Purity", "Stage_High", "Smoker_Bin", "Asian_Bin"]
-        d7 = w1[["Prot_Exclusion_ECM_CAF", "P_Exclusion_ECM_CAF"] + cov7_gdc].dropna()
-        X0 = sm.add_constant(d7[cov7_gdc])
-        X1 = sm.add_constant(d7[cov7_gdc + ["P_Exclusion_ECM_CAF"]])
-        m0 = sm.OLS(d7["Prot_Exclusion_ECM_CAF"], X0).fit()
-        m1 = sm.OLS(d7["Prot_Exclusion_ECM_CAF"], X1).fit()
-        dr2_n = len(d7)
-        dr2_ecm = float(m1.rsquared - m0.rsquared)
-        dr2_p = float(m1.pvalues["P_Exclusion_ECM_CAF"])
+        if has_external_ms:
+            cov7_gdc = ["Hist_Acinar", "Hist_Solid", "Hist_Papillary", "Purity", "Stage_High", "Smoker_Bin", "Asian_Bin"]
+            d7 = w1[["Prot_Exclusion_ECM_CAF", "P_Exclusion_ECM_CAF"] + cov7_gdc].dropna()
+            X0 = sm.add_constant(d7[cov7_gdc])
+            X1 = sm.add_constant(d7[cov7_gdc + ["P_Exclusion_ECM_CAF"]])
+            m0 = sm.OLS(d7["Prot_Exclusion_ECM_CAF"], X0).fit()
+            m1 = sm.OLS(d7["Prot_Exclusion_ECM_CAF"], X1).fit()
+            dr2_n = len(d7)
+            dr2_ecm = float(m1.rsquared - m0.rsquared)
+            dr2_p = float(m1.pvalues["P_Exclusion_ECM_CAF"])
+        else:
+            dr2_n, dr2_ecm, dr2_p = 0, np.nan, np.nan
 
         # Survival Dataset (n=205, 55 deaths)
         os_df = m.dropna(subset=["OS_years", "OS_event", "Stage_High", "Age_num", "Male"]).copy()
@@ -364,15 +435,15 @@ def main():
 
         ext_rows.append({
             "Run": run_lbl,
-            "W1_MS_ECM_rho": round(r_w1_ecm, 4),
-            "W1_MS_CD8_rho": round(r_w1_cd8, 4),
-            "W1_MS_Pericyte_rho": round(r_w1_peri, 4),
-            "W1_MS_LOXL2_rho": round(r_w1_loxl2, 4),
-            "W1_MS_FAP_rho": round(r_w1_fap, 4),
-            "W1_MS_POSTN_rho": round(r_w1_postn, 4),
-            "W1_MS_COL11A1_rho": round(r_w1_col11, 4),
-            "W1_DeltaR2_7Cov_N92": round(dr2_ecm, 4),
-            "W1_DeltaR2_P": float(f"{dr2_p:.3e}"),
+            "W1_MS_ECM_rho": round(r_w1_ecm, 4) if pd.notna(r_w1_ecm) else np.nan,
+            "W1_MS_CD8_rho": round(r_w1_cd8, 4) if pd.notna(r_w1_cd8) else np.nan,
+            "W1_MS_Pericyte_rho": round(r_w1_peri, 4) if pd.notna(r_w1_peri) else np.nan,
+            "W1_MS_LOXL2_rho": round(r_w1_loxl2, 4) if pd.notna(r_w1_loxl2) else np.nan,
+            "W1_MS_FAP_rho": round(r_w1_fap, 4) if pd.notna(r_w1_fap) else np.nan,
+            "W1_MS_POSTN_rho": round(r_w1_postn, 4) if pd.notna(r_w1_postn) else np.nan,
+            "W1_MS_COL11A1_rho": round(r_w1_col11, 4) if pd.notna(r_w1_col11) else np.nan,
+            "W1_DeltaR2_7Cov_N92": round(dr2_ecm, 4) if pd.notna(dr2_ecm) else np.nan,
+            "W1_DeltaR2_P": float(f"{dr2_p:.3e}") if pd.notna(dr2_p) else np.nan,
             "W1_EGFR_AUC_Gillette": round(auc_w1_gil, 4),
             "W1_EGFR_AUC_GDC": round(auc_w1_gdc, 4),
             "W2_Unseen_EGFR_AUC_GDC": round(auc_w2_egfr, 4),
@@ -408,7 +479,7 @@ def main():
         })
 
     df_ext = pd.DataFrame(ext_rows)
-    df_ext.to_csv(os.path.join(OUT_DIR, "04f_Phase2D_5Seed_Extended_Downstream_Stability.csv"), index=False)
+    df_ext.to_csv(OUT_DIR / "04f_Phase2D_5Seed_Extended_Downstream_Stability.csv", index=False)
 
     print("\n[Extended 5-Seed Downstream Stability Summary (Seeds 42, 101, 202, 303, 404)]")
     seeds_only = df_ext[df_ext["Run"].str.startswith("Seed_")]

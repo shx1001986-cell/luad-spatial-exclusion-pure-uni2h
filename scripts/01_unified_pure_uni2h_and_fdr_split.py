@@ -16,7 +16,9 @@ Revision Analyses Tasks 1 & 2:
 """
 
 import os
+import sys
 import warnings
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -24,14 +26,12 @@ from sklearn.metrics import roc_auc_score
 from statsmodels.stats.multitest import multipletests
 import statsmodels.api as sm
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _repo_paths import resolve_input, resolve_output_dir
+
 warnings.filterwarnings("ignore")
 
-ROOT = os.environ.get("LUAD_DATA_ROOT", "./data")
-GPU_DIR = os.path.join(ROOT, "results_GPU40x_MIL")
-LF_DIR = os.path.join(GPU_DIR, "latefusion_ablation_archive")
-STAT_DIR = os.path.join(ROOT, "results_Statistical_Hardening")
-OUT_DIR = os.path.join(ROOT, r"revision_workspace\02_new_analyses")
-os.makedirs(OUT_DIR, exist_ok=True)
+OUT_DIR = resolve_output_dir("02_new_analyses")
 
 
 def zscore(s):
@@ -94,8 +94,16 @@ def paired_boot_auc(y_bin, s1, s2, n_boot=2000, seed=42):
 
 def run_task1_tcga_internal_ablation():
     print("\n=== TASK 1: TCGA Internal 5-Fold CV Ablation (Pure UNI2-h vs Late-Fusion; Zero External Peeking) ===")
-    pu_oof = pd.read_csv(os.path.join(GPU_DIR, "TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv"))
-    lf_oof = pd.read_csv(os.path.join(LF_DIR, "TCGA_LateFusion_OOF_Predictions_PerPatient.csv"))
+    pu_oof = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv", "TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv"],
+        description="TCGA Pure UNI2-h 5-fold CV OOF predictions",
+    ))
+    lf_oof = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/latefusion_ablation_archive/TCGA_LateFusion_OOF_Predictions_PerPatient.csv",
+         "latefusion_ablation_archive/TCGA_LateFusion_OOF_Predictions_PerPatient.csv",
+         "TCGA_LateFusion_OOF_Predictions_PerPatient.csv"],
+        description="TCGA Late-Fusion 5-fold CV ablation OOF predictions",
+    ))
     id_lf = lf_oof.columns[0]
     lf_oof = lf_oof.rename(columns={id_lf: "patientId"})
     m = pu_oof.merge(lf_oof, on="patientId", suffixes=("", "_LF"))
@@ -143,7 +151,7 @@ def run_task1_tcga_internal_ablation():
             "Internal_CV_Winner": winner,
         })
     df_ab = pd.DataFrame(rows)
-    out_p = os.path.join(OUT_DIR, "01a_TCGA_5FoldCV_PureUNI2h_vs_LateFusion_Ablation.csv")
+    out_p = OUT_DIR / "01a_TCGA_5FoldCV_PureUNI2h_vs_LateFusion_Ablation.csv"
     df_ab.to_csv(out_p, index=False)
     print(df_ab[["Target", "TCGA_N", "PureUNI2h_rho", "LateFusion_rho", "Delta_rho_Pure_minus_LF", "Paired_Boot_Delta_rho_P", "PureUNI2h_AUC", "LateFusion_AUC", "Paired_Boot_Delta_AUC_P", "Internal_CV_Winner"]].to_string(index=False))
     return df_ab
@@ -151,8 +159,14 @@ def run_task1_tcga_internal_ablation():
 
 def run_task2_split_fdr():
     print("\n=== TASK 2A: CPTAC Wave-1 (n=99) Primary 1:1 Trained Heads vs Secondary Constituent Proteins (Split BH-FDR) ===")
-    w1 = pd.read_csv(os.path.join(GPU_DIR, "CPTAC_GPU40x_Blind_Predictions_PerPatient.csv"))
-    cp110 = pd.read_csv(os.path.join(ROOT, r"results_CPTAC_Proteogenomics\CPTAC_LUAD_110_Proteogenomics_Master.csv"))
+    w1 = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/CPTAC_GPU40x_Blind_Predictions_PerPatient.csv", "CPTAC_GPU40x_Blind_Predictions_PerPatient.csv"],
+        description="CPTAC Wave-1 blind predictions",
+    ))
+    cp110 = pd.read_csv(resolve_input(
+        ["results_CPTAC_Proteogenomics/CPTAC_LUAD_110_Proteogenomics_Master.csv", "CPTAC_LUAD_110_Proteogenomics_Master.csv"],
+        description="CPTAC-LUAD 110 proteogenomics master table",
+    ))
     # Add Prot_HIR_CAF_5Gene (2-protein MS SEF-5: MMP1+SPP1) for exact 1:1 SEF-5 primary check!
     w1 = w1.merge(cp110[["patientId", "Prot_HIR_CAF_5Gene", "STAGE", "SMOKING_STATUS", "REGION_OF_ORIGIN", "TSNET PURITY"]], on="patientId", how="left")
 
@@ -214,12 +228,15 @@ def run_task2_split_fdr():
     df_w1["Primary5_FullCov_FDR_q"] = np.nan
     df_w1.loc[mask_p5, "Primary5_FullCov_FDR_q"] = multipletests(df_w1.loc[mask_p5, "Raw_P"], method="fdr_bh")[1]
 
-    df_w1.to_csv(os.path.join(OUT_DIR, "02a_Wave1_CPTAC_Primary_vs_Secondary_FDR.csv"), index=False)
+    df_w1.to_csv(OUT_DIR / "02a_Wave1_CPTAC_Primary_vs_Secondary_FDR.csv", index=False)
     print(df_w1[["Endpoint_Family", "Trained_Head", "CPTAC_Truth", "Spearman_rho", "Raw_P", "Family_BH_FDR_q", "Med_AUC", "T3_AUC"]].to_string(index=False))
 
     # --- TASK 2B: Wave-2 Unseen RNA (n=108) & Full CPTAC-3 (n=207) Primary vs Secondary Split BH-FDR ---
     print("\n=== TASK 2B: CPTAC-3 Wave-2 (n=108) & Full (n=207) RNA Primary vs Secondary Split BH-FDR ===")
-    cp207 = pd.read_csv(os.path.join(GPU_DIR, "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"))
+    cp207 = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv", "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"],
+        description="CPTAC-3 207 Pure UNI2-h per-patient predictions",
+    ))
     w2 = cp207[cp207["cptac3_wave"].str.contains("Wave2")].copy()
     rna_specs = [
         ("Primary_1to1_RNA_Head", "CD8_Effector_CTL", "PureUNI2h_CD8_Effector_CTL", "GDC RNA CD8 Effector CTL", "GDC_CD8_Effector_CTL"),
@@ -248,7 +265,7 @@ def run_task2_split_fdr():
     df_rna["Family_BH_FDR_q"] = np.nan
     for (coh_lbl, fam), grp in df_rna.groupby(["Cohort", "Endpoint_Family"]):
         df_rna.loc[grp.index, "Family_BH_FDR_q"] = multipletests(grp["Raw_P"], method="fdr_bh")[1]
-    df_rna.to_csv(os.path.join(OUT_DIR, "02b_Wave2_and_Full207_RNA_Primary_vs_Secondary_FDR.csv"), index=False)
+    df_rna.to_csv(OUT_DIR / "02b_Wave2_and_Full207_RNA_Primary_vs_Secondary_FDR.csv", index=False)
     print(df_rna[["Cohort", "Endpoint_Family", "GDC_RNA_Target", "N", "Spearman_rho", "Raw_P", "Family_BH_FDR_q", "Med_AUC"]].to_string(index=False))
 
     # --- TASK 2C: Wave-1 Incremental Delta-R2 (3-Histology n=99 & 7-Covariate n=68) Split Primary vs Secondary FDR ---
@@ -293,7 +310,7 @@ def run_task2_split_fdr():
         df_dr2[qcol_n] = np.nan
         for fam, grp in df_dr2.groupby("Endpoint_Family"):
             df_dr2.loc[grp.index, qcol_n] = multipletests(grp[pcol_n], method="fdr_bh")[1]
-    df_dr2.to_csv(os.path.join(OUT_DIR, "02c_Wave1_Incremental_DeltaR2_Primary_vs_Secondary_FDR.csv"), index=False)
+    df_dr2.to_csv(OUT_DIR / "02c_Wave1_Incremental_DeltaR2_Primary_vs_Secondary_FDR.csv", index=False)
     print(df_dr2[["Endpoint_Family", "CPTAC_Truth", "Hist3_DeltaR2", "Hist3_Family_FDR_q", "Full7_BaseR2", "Full7_FullR2", "Full7_DeltaR2", "Full7_Family_FDR_q"]].to_string(index=False))
 
 

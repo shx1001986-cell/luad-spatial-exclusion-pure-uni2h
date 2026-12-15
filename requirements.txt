@@ -1,19 +1,22 @@
-# Core Statistical, Survival, Calibration, and Figure Reproduction Environment (Python 3.12)
-numpy==2.5.5
-pandas==3.1.1
-scipy==1.18.1
-scikit-learn==1.9.1
-statsmodels==0.15.0
-lifelines==0.30.0
-matplotlib==3.11.2
-seaborn==0.13.2
-openpyxl==3.1.5
-python-docx==1.2.0
-Pillow==13.0.0
-requests==2.34.2
+# Cross-Platform Core Statistical, Survival, Calibration, Table & Figure Environment
+# Tested on Python 3.10 - 3.13 (Linux, macOS, Windows, and Google Colab)
+numpy>=1.26.0
+pandas>=2.1.0
+bottleneck>=1.5.0
+scipy>=1.11.0
+scikit-learn>=1.3.0
+statsmodels>=0.14.0
+lifelines>=0.28.0
+matplotlib>=3.8.0
+seaborn>=0.13.0
+openpyxl>=3.1.0
+python-docx>=1.1.0
+Pillow>=10.0.0
+requests>=2.31.0
+pyarrow>=14.0.0
 
-# GPU Foundation-Model Encoding & Attention-MIL Training (Colab L4/A100, CUDA 12.x)
-# Install separately in GPU runtime:
+# Optional: Tier 3 GPU Foundation-Model Encoding & Attention-MIL Training (CUDA 12.x)
+# Install separately in a GPU runtime (Colab L4/A100 or local CUDA workstation):
 # torch>=2.4.0
 # torchvision>=0.19.0
 # timm>=1.0.9

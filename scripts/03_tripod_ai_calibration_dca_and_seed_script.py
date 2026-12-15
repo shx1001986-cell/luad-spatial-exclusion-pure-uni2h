@@ -19,7 +19,9 @@ Revision Analysis Task 4 (TRIPOD+AI Calibration & Decision Curve Analysis):
 """
 
 import os
+import sys
 import warnings
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -29,12 +31,12 @@ from sklearn.model_selection import StratifiedKFold
 import statsmodels.api as sm
 from lifelines import CoxPHFitter, KaplanMeierFitter
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _repo_paths import resolve_input, resolve_output_dir
+
 warnings.filterwarnings("ignore")
 
-ROOT = os.environ.get("LUAD_DATA_ROOT", "./data")
-GPU_DIR = os.path.join(ROOT, "results_GPU40x_MIL")
-OUT_DIR = os.path.join(ROOT, r"revision_workspace\02_new_analyses")
-os.makedirs(OUT_DIR, exist_ok=True)
+OUT_DIR = resolve_output_dir("02_new_analyses")
 
 
 def zscore(s):
@@ -187,9 +189,33 @@ def km_risk_at_t0(t, e, t0):
 
 def run_egfr_calibration_and_dca():
     print("\n=== TASK 4A: Blind EGFR Calibration, Brier Score & Decision Curve Analysis ===")
-    tc_oof = pd.read_csv(os.path.join(GPU_DIR, "TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv"))
-    w1 = pd.read_csv(os.path.join(GPU_DIR, "CPTAC_GPU40x_Blind_Predictions_PerPatient.csv"))
-    cp207 = pd.read_csv(os.path.join(GPU_DIR, "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"))
+    tc_oof = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv", "TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv"],
+        description="TCGA Pure UNI2-h 5-fold CV OOF predictions",
+    ))
+    cp207 = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv", "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"],
+        description="CPTAC-3 207 Pure UNI2-h per-patient predictions",
+    ))
+    gdc_mut_p = resolve_input(
+        ["revision_workspace/02_new_analyses/03a_CPTAC3_207_Official_GDC_WES_Mutations.csv", "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv"],
+        description="CPTAC-3 207 official GDC & Gillette WES mutations",
+        required=False,
+        prefer_output_subdir="02_new_analyses",
+    )
+    w1_p = resolve_input(
+        ["results_GPU40x_MIL/CPTAC_GPU40x_Blind_Predictions_PerPatient.csv", "CPTAC_GPU40x_Blind_Predictions_PerPatient.csv"],
+        description="CPTAC Wave-1 blind predictions",
+        required=False,
+    )
+    if w1_p is not None:
+        w1 = pd.read_csv(w1_p)
+    else:
+        if gdc_mut_p is None:
+            raise FileNotFoundError("Need either CPTAC_GPU40x_Blind_Predictions_PerPatient.csv or 03a_CPTAC3_207_Official_GDC_WES_Mutations.csv")
+        gm_w1 = pd.read_csv(gdc_mut_p)[["patientId", "Gillette_Mut_EGFR"]]
+        w1 = cp207[cp207["cptac3_wave"] == "Wave1_Discovery99_MS"].merge(gm_w1, on="patientId", how="left")
+        w1 = w1.rename(columns={"Gillette_Mut_EGFR": "Mut_EGFR"})
 
     # Fit zero-leakage Platt recalibrator STRICTLY on TCGA OOF (n=457)
     tc_eg = tc_oof[["Mut_EGFR", "OOF_PureUNI2h_Prob_Mut_EGFR"]].dropna()
@@ -218,9 +244,8 @@ def run_egfr_calibration_and_dca():
     cal_summaries.append(s); cal_bins.extend(b)
     dca_all.extend(compute_binary_dca(w1_eg["Mut_EGFR"], p_w1_pl, "CPTAC_Wave1_Blind_TCGAPlatt_n99"))
 
-    # 3. If GDC WES file exists from Script 02, ALSO evaluate brand-new unseen Wave-2 & Full CPTAC-3!
-    gdc_mut_p = os.path.join(OUT_DIR, "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv")
-    if os.path.exists(gdc_mut_p):
+    # 3. Evaluate unseen Wave-2 & Full CPTAC-3 using GDC WES table
+    if gdc_mut_p is not None and gdc_mut_p.exists():
         gm = pd.read_csv(gdc_mut_p)
         cp_eg = cp207.merge(gm[["patientId", "GDC_WES_Available", "GDC_Mut_EGFR"]], on="patientId", how="left")
         w2_eg = cp_eg[(cp_eg["cptac3_wave"].str.contains("Wave2")) & (cp_eg["GDC_Mut_EGFR"].notna())].copy()
@@ -236,9 +261,9 @@ def run_egfr_calibration_and_dca():
     df_cal = pd.DataFrame(cal_summaries)
     df_bins = pd.DataFrame(cal_bins)
     df_dca = pd.DataFrame(dca_all)
-    df_cal.to_csv(os.path.join(OUT_DIR, "04a_EGFR_Calibration_Summary.csv"), index=False)
-    df_bins.to_csv(os.path.join(OUT_DIR, "04a_EGFR_Calibration_Bins.csv"), index=False)
-    df_dca.to_csv(os.path.join(OUT_DIR, "04b_EGFR_Decision_Curve_Analysis.csv"), index=False)
+    df_cal.to_csv(OUT_DIR / "04a_EGFR_Calibration_Summary.csv", index=False)
+    df_bins.to_csv(OUT_DIR / "04a_EGFR_Calibration_Bins.csv", index=False)
+    df_dca.to_csv(OUT_DIR / "04b_EGFR_Decision_Curve_Analysis.csv", index=False)
     print(df_cal[["Cohort_Model", "N", "Events", "Prevalence", "Mean_Predicted_Prob", "AUC", "Brier_Score", "Brier_Skill_Score", "ECE_5Bin", "CITL_Intercept", "Cal_Slope", "Spiegelhalter_P"]].to_string(index=False))
     # Print key DCA thresholds (0.15, 0.25, 0.35, 0.45, 0.55)
     print("\n  [EGFR DCA Key Thresholds — CPTAC Wave-1 Raw (n=99)]:")
@@ -248,7 +273,10 @@ def run_egfr_calibration_and_dca():
 
 def run_os_calibration_and_dca():
     print("\n=== TASK 4B: CPTAC-3 Expanded OS (n=205) & CD8-High (n=103) Time-Dependent Calibration, IPCW Brier & Survival DCA ===")
-    cp207 = pd.read_csv(os.path.join(GPU_DIR, "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"))
+    cp207 = pd.read_csv(resolve_input(
+        ["results_GPU40x_MIL/CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv", "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"],
+        description="CPTAC-3 207 Pure UNI2-h per-patient predictions",
+    ))
     os_d = cp207[cp207["OS_years"] > 0].copy().reset_index(drop=True)
     os_d["Age_z"] = zscore(os_d["Age_num"])
     os_d["ECM_z"] = zscore(os_d["PureUNI2h_Exclusion_ECM_CAF"])
@@ -360,9 +388,9 @@ def run_os_calibration_and_dca():
     df_ocal = pd.DataFrame(cal_rows)
     df_obin = pd.DataFrame(bin_rows)
     df_odca = pd.DataFrame(dca_rows)
-    df_ocal.to_csv(os.path.join(OUT_DIR, "04c_CPTAC3_OS_Calibration_IPCW_Brier.csv"), index=False)
-    df_obin.to_csv(os.path.join(OUT_DIR, "04c_CPTAC3_OS_Calibration_TertileBins.csv"), index=False)
-    df_odca.to_csv(os.path.join(OUT_DIR, "04d_CPTAC3_OS_Decision_Curve_Analysis.csv"), index=False)
+    df_ocal.to_csv(OUT_DIR / "04c_CPTAC3_OS_Calibration_IPCW_Brier.csv", index=False)
+    df_obin.to_csv(OUT_DIR / "04c_CPTAC3_OS_Calibration_TertileBins.csv", index=False)
+    df_odca.to_csv(OUT_DIR / "04d_CPTAC3_OS_Decision_Curve_Analysis.csv", index=False)
 
     print(df_ocal[df_ocal["Horizon_Years"] == 2.0][["Stratum", "Model", "OOF_C_index", "OOF_Cal_Slope", "IPCW_Brier_Model", "Brier_Skill_vs_Null", "Delta_Brier_vs_ClinBase"]].to_string(index=False))
     print("\n  [Survival DCA at 2-Year OS — CPTAC-3 CD8-High (n=103), Clinical Base vs + Pure UNI2-h ECM-CAF]:")

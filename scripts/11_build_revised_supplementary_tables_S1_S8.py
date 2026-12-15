@@ -22,6 +22,8 @@ Outputs:
 
 import os
 import re
+import sys
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import openpyxl
@@ -29,14 +31,11 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils.dataframe import dataframe_to_rows
 from sklearn.metrics import roc_auc_score
 
-ROOT = os.environ.get("LUAD_DATA_ROOT", "./data")
-LEGACY_XLSX = os.path.join(ROOT, "manuscript_package", "Supplementary_Tables_S1_to_S8.xlsx")
-NA_DIR = os.path.join(ROOT, "revision_workspace", "02_new_analyses")
-FT_DIR = os.path.join(ROOT, "revision_workspace", "03_figures_tables")
-GEO_MASTER = os.path.join(ROOT, r"results_GEO_ICB\GEO_All3_NSCLC_ICB_Samples_Master.csv")
-OUT_XLSX = os.path.join(
-    ROOT, "revision_workspace", "07_submission_package", "tables", "Supplementary_Tables_S1_to_S8_Revised.xlsx"
-)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _repo_paths import resolve_input, resolve_output_dir
+
+OUT_DIR = resolve_output_dir("07_submission_package/tables")
+OUT_XLSX = OUT_DIR / "Supplementary_Tables_S1_to_S8_Revised.xlsx"
 
 HDR_FILL = PatternFill("solid", fgColor="0F4D92")
 ALT_FILL = PatternFill("solid", fgColor="F5F8FC")
@@ -97,9 +96,9 @@ def write_df_sheet(wb, name, df):
     return ws
 
 
-def compute_geo_n67_paired_row():
+def compute_geo_n67_paired_row(geo_path):
     """FIX-01: Live 20,000-resample paired bootstrap for pooled all-3 GEO RNA-seq (n=67) CD8 vs CD274."""
-    geo = pd.read_csv(GEO_MASTER).dropna(subset=["Response", "CD8_Effector_CTL", "CD274"])
+    geo = pd.read_csv(geo_path).dropna(subset=["Response", "CD8_Effector_CTL", "CD274"])
     y = geo["Response"].astype(int).values
     s1 = geo["CD8_Effector_CTL"].astype(float).values
     s2 = geo["CD274"].astype(float).values
@@ -129,9 +128,22 @@ def compute_geo_n67_paired_row():
     }
 
 
+def _load_ana(name):
+    return resolve_input(
+        [f"revision_workspace/02_new_analyses/{name}", name],
+        description=name,
+        prefer_output_subdir="02_new_analyses",
+    )
+
+
 def main():
-    assert os.path.exists(LEGACY_XLSX), f"Missing {LEGACY_XLSX}"
-    wb = openpyxl.load_workbook(LEGACY_XLSX)
+    base_xlsx = resolve_input(
+        ["manuscript_package/Supplementary_Tables_S1_to_S8.xlsx",
+         "tables/Supplementary_Tables_S1_to_S8_Revised.xlsx",
+         "Supplementary_Tables_S1_to_S8_Revised.xlsx"],
+        description="Base Supplementary Tables S1-S8 workbook",
+    )
+    wb = openpyxl.load_workbook(base_xlsx)
 
     # 1a. TableS1a_Cohorts: remove raw 'tLung' annotation
     ws_s1a = wb["TableS1a_Cohorts"]
@@ -141,7 +153,14 @@ def main():
                 cell.value = re.sub(r"\s*\btLung\b", "", cell.value)
 
     # 1b. TableS1b_Baseline_T1: replace completely with live-repaired Table 1 (FIX-04, FIX-05, FIX-08)
-    df_t1 = pd.read_csv(os.path.join(FT_DIR, "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.csv"))
+    t1_path = resolve_input(
+        ["revision_workspace/03_figures_tables/Table1_Clinical_Pathological_Baseline_Cohorts_Revised.csv",
+         "tables/Table1_Clinical_Pathological_Baseline_Cohorts_Revised.csv",
+         "Table1_Clinical_Pathological_Baseline_Cohorts_Revised.csv"],
+        description="Revised Table 1 CSV",
+        prefer_output_subdir="03_figures_tables",
+    )
+    df_t1 = pd.read_csv(t1_path)
     df_t1.columns = [c.replace("_", " ") for c in df_t1.columns]
     write_df_sheet(wb, "TableS1b_Baseline_T1", df_t1)
 
@@ -163,11 +182,22 @@ def main():
     ws_s8h = wb["TableS8h_Paired_Tests"]
     s8h_rows = list(ws_s8h.iter_rows(values_only=True))
     df_s8h = pd.DataFrame(s8h_rows[1:], columns=s8h_rows[0])
-    geo67_row = compute_geo_n67_paired_row()
-    # Insert right after GEO_Mono_n43 rows (index 3)
-    df_s8h = pd.concat([df_s8h.iloc[:3], pd.DataFrame([geo67_row]), df_s8h.iloc[3:]], ignore_index=True)
-    write_df_sheet(wb, "TableS8h_Paired_Tests", df_s8h)
-    print(f"  [FIX-01] Added GEO n=67 paired bootstrap to TableS8h: AUC {geo67_row['Model1']} vs {geo67_row['Model2']}, dAUC={geo67_row['Delta']} ({geo67_row['CI_Lo']}-{geo67_row['CI_Hi']}), P={geo67_row['Paired_P']:.4f}")
+    geo_master = resolve_input(
+        ["results_GEO_ICB/GEO_All3_NSCLC_ICB_Samples_Master.csv", "GEO_All3_NSCLC_ICB_Samples_Master.csv"],
+        description="Optional GEO all-3 ICB samples master",
+        required=False,
+    )
+    has_geo67 = df_s8h["Comparison"].astype(str).str.contains("GEO_All3_RNAseq_n67", na=False).any()
+    if geo_master is not None:
+        geo67_row = compute_geo_n67_paired_row(geo_master)
+        df_s8h = df_s8h[~df_s8h["Comparison"].astype(str).str.contains("GEO_All3_RNAseq_n67", na=False)].reset_index(drop=True)
+        df_s8h = pd.concat([df_s8h.iloc[:3], pd.DataFrame([geo67_row]), df_s8h.iloc[3:]], ignore_index=True)
+        write_df_sheet(wb, "TableS8h_Paired_Tests", df_s8h)
+        print(f"  [FIX-01] Live-recomputed GEO n=67 paired bootstrap in TableS8h: AUC {geo67_row['Model1']} vs {geo67_row['Model2']}, dAUC={geo67_row['Delta']} ({geo67_row['CI_Lo']}-{geo67_row['CI_Hi']}), P={geo67_row['Paired_P']:.4f}")
+    elif has_geo67:
+        print("  [FIX-01] Preserved verified GEO_All3_RNAseq_n67 paired bootstrap row in TableS8h (external GEO master not mounted).")
+    else:
+        raise FileNotFoundError("GEO_All3_NSCLC_ICB_Samples_Master.csv is required when building from legacy Supplementary_Tables_S1_to_S8.xlsx")
 
     # 1f. OPT-04: TableS8n_CPTAC205_OS: add explicit Adjustment_Model column right after Head
     ws_s8n = wb["TableS8n_CPTAC205_OS"]
@@ -181,7 +211,7 @@ def main():
         df_s8n.insert(2, "Adjustment_Model", adj_col)
     write_df_sheet(wb, "TableS8n_CPTAC205_OS", df_s8n)
 
-    # 2. Insert TableS1c_48Gene_Panel right after TableS1b_Baseline_T1
+    # 2. Insert/refresh TableS1c_48Gene_Panel right after TableS1b_Baseline_T1
     panel_rows = [
         ("ECM-CAF", 9, "8/9 MS detected", "FAP, POSTN, COL11A1, COL10A1, LOXL2, CTHRC1, THY1, ACTA2, TNFAIP6", "TNFAIP6 (0/110 MS; observational RNA)"),
         ("Pericyte-Vascular CAF", 8, "6/8 MS detected", "PDGFB, RGS5, MYH11, MYL9, PDGFRB, COL4A1, COL4A2, NOTCH3", "PDGFB, RGS5 (0/110 MS; HPA IHC verified for PDGFB)"),
@@ -197,18 +227,22 @@ def main():
         panel_rows,
         columns=["Signature", "Gene Count", "CPTAC MS Coverage", "Constituent Genes", "Detection / Formula Note"],
     )
+    if "TableS1c_48Gene_Panel" in wb.sheetnames:
+        del wb["TableS1c_48Gene_Panel"]
     idx_s1c = wb.sheetnames.index("TableS1b_Baseline_T1") + 1
     ws_s1c = wb.create_sheet(title="TableS1c_48Gene_Panel", index=idx_s1c)
     for r in dataframe_to_rows(df_s1c, index=False, header=True):
         ws_s1c.append(r)
     style_sheet(ws_s1c)
 
-    # 3. Insert TableS3c_IMC_SameEndpt right after TableS3b_Sorin_Transp (FIX-09: explicit aggregation order label)
-    df_s3c = pd.read_csv(os.path.join(NA_DIR, "05a_Sorin_IMC_SameEndpoint_Progression_and_OS_Audit.csv"))
+    # 3. Insert/refresh TableS3c_IMC_SameEndpt right after TableS3b_Sorin_Transp (FIX-09)
+    df_s3c = pd.read_csv(_load_ana("05a_Sorin_IMC_SameEndpoint_Progression_and_OS_Audit.csv"))
     df_s3c["Spatial_Metric"] = df_s3c["Spatial_Metric"].replace({
         "Biology-Anchored 2-Metric SEI20 Idx":
             "Biology-Anchored 2-Metric SEI20 Idx (core-level Disc-Std then patient-averaged; patient-level aggregation = 0.793 in S3b)"
     })
+    if "TableS3c_IMC_SameEndpt" in wb.sheetnames:
+        del wb["TableS3c_IMC_SameEndpt"]
     idx_s3c = wb.sheetnames.index("TableS3b_Sorin_Transp") + 1
     ws_s3c = wb.create_sheet(title="TableS3c_IMC_SameEndpt", index=idx_s3c)
     for r in dataframe_to_rows(df_s3c, index=False, header=True):
@@ -220,20 +254,20 @@ def main():
         "In Table S3b, Figure 2f, and main text, core metrics were averaged per patient first (n=60) before applying Discovery mean/SD standardization (Val60 AUC=0.7926 [0.793], P=0.0008; paired vs. inverted CD8 P=0.0050).",
     )
 
-    # 4. Append Round-2..Round-7 locked Pure UNI2-h, Confounding Cox, 44/44 PH, TRIPOD Calibration/DCA, and 5-Seed ICC tabs
+    # 4. Refresh Round-2..Round-7 locked Pure UNI2-h, Confounding Cox, 44/44 PH, TRIPOD Calibration/DCA, and 5-Seed ICC tabs
     new_tabs = [
-        ("TableS8r_PureUNI2h_All", os.path.join(NA_DIR, "01b_PureUNI2h_Full_Summary_Across_All_Cohorts.csv")),
-        ("TableS8s_Split_FDR_W1", os.path.join(NA_DIR, "02a_Wave1_CPTAC_Primary_vs_Secondary_FDR.csv")),
-        ("TableS8t_Split_FDR_W2", os.path.join(NA_DIR, "02b_Wave2_and_Full207_RNA_Primary_vs_Secondary_FDR.csv")),
-        ("TableS8u_DeltaR2_FDR", os.path.join(NA_DIR, "02c_Wave1_Incremental_DeltaR2_Primary_vs_Secondary_FDR.csv")),
-        ("TableS8v_Confound_Cox", os.path.join(NA_DIR, "03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv")),
-        ("TableS8w_EGFRWT_Int", os.path.join(NA_DIR, "03e_CPTAC3_Genotype_Stratified_and_EGFRxExclusion_Interaction.csv")),
-        ("TableS8x_44Cox_PH", os.path.join(NA_DIR, "03d_All_Core_Cox_Schoenfeld_PH_Tests.csv")),
-        ("TableS8y_TRIPOD_Cal", os.path.join(NA_DIR, "04a_EGFR_Calibration_Summary.csv")),
-        ("TableS8z_OS_Cal_IPCW", os.path.join(NA_DIR, "04c_CPTAC3_OS_Calibration_IPCW_Brier.csv")),
-        ("TableS8aa_5Seed_ICC", os.path.join(NA_DIR, "04e_Phase2D_5Seed_ICC_Verified_Summary.csv")),
-        ("TableS8ab_5Seed_HR", os.path.join(NA_DIR, "04f_Phase2D_5Seed_Extended_Downstream_Stability.csv")),
-        ("TableS8ac_GDC_WES207", os.path.join(NA_DIR, "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv")),
+        ("TableS8r_PureUNI2h_All", _load_ana("01b_PureUNI2h_Full_Summary_Across_All_Cohorts.csv")),
+        ("TableS8s_Split_FDR_W1", _load_ana("02a_Wave1_CPTAC_Primary_vs_Secondary_FDR.csv")),
+        ("TableS8t_Split_FDR_W2", _load_ana("02b_Wave2_and_Full207_RNA_Primary_vs_Secondary_FDR.csv")),
+        ("TableS8u_DeltaR2_FDR", _load_ana("02c_Wave1_Incremental_DeltaR2_Primary_vs_Secondary_FDR.csv")),
+        ("TableS8v_Confound_Cox", _load_ana("03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv")),
+        ("TableS8w_EGFRWT_Int", _load_ana("03e_CPTAC3_Genotype_Stratified_and_EGFRxExclusion_Interaction.csv")),
+        ("TableS8x_44Cox_PH", _load_ana("03d_All_Core_Cox_Schoenfeld_PH_Tests.csv")),
+        ("TableS8y_TRIPOD_Cal", _load_ana("04a_EGFR_Calibration_Summary.csv")),
+        ("TableS8z_OS_Cal_IPCW", _load_ana("04c_CPTAC3_OS_Calibration_IPCW_Brier.csv")),
+        ("TableS8aa_5Seed_ICC", _load_ana("04e_Phase2D_5Seed_ICC_Verified_Summary.csv")),
+        ("TableS8ab_5Seed_HR", _load_ana("04f_Phase2D_5Seed_Extended_Downstream_Stability.csv")),
+        ("TableS8ac_GDC_WES207", _load_ana("03a_CPTAC3_207_Official_GDC_WES_Mutations.csv")),
     ]
     for tab_name, csv_path in new_tabs:
         df = pd.read_csv(csv_path)
@@ -249,7 +283,7 @@ def main():
                 "All 38 H&E multivariable Cox models in Table 2B and all 44 cross-cohort core PH audit models in Supplementary Table S8x satisfied Global PH P >= 0.05 (range 0.077-0.999).",
             )
 
-    os.makedirs(os.path.dirname(OUT_XLSX), exist_ok=True)
+    OUT_XLSX.parent.mkdir(parents=True, exist_ok=True)
     wb.save(OUT_XLSX)
 
     # Verify ZERO stale strings across ALL 52 sheets
@@ -262,8 +296,9 @@ def main():
             for pat in [r"\btLung\b", r"9-protein", r"10-[Gg]ene", r"\bn209\b", r"45/67", r"71\.2", r"61/463"]:
                 if re.search(pat, txt):
                     stale_hits.append((sn, pat, txt[:95]))
+    wb_chk.close()
     assert len(stale_hits) == 0, f"Stale hits remained in S1-S8: {stale_hits}"
-    print(f"[OK] Saved {OUT_XLSX} ({len(wb_chk.sheetnames)} sheets, {os.path.getsize(OUT_XLSX):,} B, 0 stale strings)")
+    print(f"[OK] Saved {OUT_XLSX} ({len(wb_chk.sheetnames)} sheets, {OUT_XLSX.stat().st_size:,} B, 0 stale strings)")
 
 
 if __name__ == "__main__":

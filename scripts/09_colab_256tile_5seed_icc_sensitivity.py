@@ -82,9 +82,13 @@ print("[Auth OK] Logged into HuggingFace securely.")
 # ==============================================================================
 # CELL 2
 # ==============================================================================
-# Cell 2: Mount Google Drive, Verify Existing Inputs (Zero Upload Needed!) & Configure Run Mode
-from google.colab import drive
-drive.mount("/content/drive", force_remount=False)
+# Cell 2: Configure Workspace (Google Drive on Colab or LUAD_WORK_DIR locally) & Run Mode
+if os.path.isdir("/content"):
+    from google.colab import drive
+    drive.mount("/content/drive", force_remount=False)
+    _default_work_dir = os.path.join("/content", "drive", "MyDrive", "LUAD_UNI2h_Workspace")
+else:
+    _default_work_dir = os.path.join(".", "uni2h_workspace")
 
 # ==============================================================================
 # CONFIGURATION
@@ -103,7 +107,7 @@ EPOCHS = 40
 LEARNING_RATE = 3e-4
 WEIGHT_DECAY = 1e-2
 
-DRIVE_ROOT = "/content/drive/MyDrive/UNI2h_Phase2"
+DRIVE_ROOT = os.environ.get("LUAD_WORK_DIR", _default_work_dir)
 INPUT_DIR = os.path.join(DRIVE_ROOT, "inputs")
 FEATURE_DIR = os.path.join(DRIVE_ROOT, "features")
 OUT2C_DIR = os.path.join(DRIVE_ROOT, "outputs_phase2c_unified")

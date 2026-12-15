@@ -11,7 +11,9 @@
 """
 
 import os
+import sys
 import warnings
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from PIL import Image
@@ -63,13 +65,17 @@ C = {
     "light":     "#CFCECE",
 }
 
-WORKSPACE = os.environ.get("LUAD_DATA_ROOT", "./data")
-DIR_TRANS = os.path.join(WORKSPACE, r"luad_spatial_he")
-FIG_DIR = os.path.join(DIR_TRANS, r"manuscript_package\figures")
-HE_CACHE = os.environ.get("LUAD_ARCHIVE_ROOT", "./data_archive")
-IMC_CACHE = os.environ.get("LUAD_ARCHIVE_ROOT", "./data_archive")
-GEO_ICB_DIR = os.environ.get("LUAD_ARCHIVE_ROOT", "./data_archive")
-os.makedirs(FIG_DIR, exist_ok=True)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _repo_paths import resolve_input, resolve_output_dir
+
+FIG_DIR = str(resolve_output_dir("figures"))
+
+
+def _inp(rel_posix, required=True, prefer_output_subdir=None):
+    rel_posix = rel_posix.replace("\\", "/")
+    cands = [rel_posix, f"luad_spatial_he/{rel_posix}", Path(rel_posix).name]
+    p = resolve_input(cands, description=rel_posix, required=required, prefer_output_subdir=prefer_output_subdir)
+    return str(p) if p is not None else None
 
 _H_VEC = np.array([0.650, 0.704, 0.286], dtype=np.float32); _H_VEC /= np.linalg.norm(_H_VEC)
 _E_VEC = np.array([0.072, 0.990, 0.105], dtype=np.float32); _E_VEC /= np.linalg.norm(_E_VEC)
@@ -111,7 +117,7 @@ def fmt_p(p):
 def load_gse93157_luad_pfs():
     """Load exact GSE93157 NanoString LUAD (Non-Squamous, n=21 valid PFS) matching Script 02 identically."""
     import gzip, io
-    p = os.path.join(GEO_ICB_DIR, "GSE93157_series_matrix.txt.gz")
+    p = _inp("GSE93157_series_matrix.txt.gz")
     with gzip.open(p, "rt", encoding="utf-8", errors="ignore") as f:
         lines = f.readlines()
     gsm, src, pfse, pfs = [], [], [], []
@@ -145,9 +151,9 @@ def load_gse93157_luad_pfs():
 
 def build_figure_1(sd_sheets):
     print("Building Figure 1 (Bulk ICB & CD8-High Paradox: 4 GEO n=102 + SU2C-MARK n=152)...", flush=True)
-    geo = pd.read_csv(os.path.join(DIR_TRANS, r"results_GEO_ICB\GEO_All3_NSCLC_ICB_Samples_Master.csv"))
-    su2c_res = pd.read_csv(os.path.join(DIR_TRANS, r"results_SU2C_MARK_ICB\SU2C_MARK_ICB_Full_Validation_Results.csv"))
-    su2c_quad = pd.read_csv(os.path.join(DIR_TRANS, r"results_SU2C_MARK_ICB\SU2C_MARK_CD8High_Quadrants.csv"))
+    geo = pd.read_csv(_inp("results_GEO_ICB/GEO_All3_NSCLC_ICB_Samples_Master.csv"))
+    su2c_res = pd.read_csv(_inp("results_SU2C_MARK_ICB/SU2C_MARK_ICB_Full_Validation_Results.csv"))
+    su2c_quad = pd.read_csv(_inp("results_SU2C_MARK_ICB/SU2C_MARK_CD8High_Quadrants.csv"))
     g93, sef_93_genes = load_gse93157_luad_pfs()
 
     fig = plt.figure(figsize=(15.6, 10.8))
@@ -307,10 +313,10 @@ def build_figure_1(sd_sheets):
 # ======================================================================================
 def build_figure_2(sd_sheets):
     print("Building Figure 2 (Sorin IMC 2.14M Single-Cell Spatial Atlas)...", flush=True)
-    d416 = pd.read_csv(os.path.join(DIR_TRANS, r"results_Sorin_IMC_416\Sorin2023_Discovery416_Spatial_Master.csv"))
-    v120 = pd.read_csv(os.path.join(DIR_TRANS, r"results_Sorin_IMC_416\Sorin2023_Validation120_Spatial_Master.csv"))
-    sei_s = pd.read_csv(os.path.join(DIR_TRANS, r"results_Sorin_IMC_416\Sorin2023_416LUAD_SEI_Enrichment_Summary.csv"))
-    fadj = pd.read_csv(os.path.join(DIR_TRANS, r"results_Sorin_IMC_416\Sorin2023_416LUAD_FullAdj_OS_Prog_Screen.csv"))
+    d416 = pd.read_csv(_inp("results_Sorin_IMC_416/Sorin2023_Discovery416_Spatial_Master.csv"))
+    v120 = pd.read_csv(_inp("results_Sorin_IMC_416/Sorin2023_Validation120_Spatial_Master.csv"))
+    sei_s = pd.read_csv(_inp("results_Sorin_IMC_416/Sorin2023_416LUAD_SEI_Enrichment_Summary.csv"))
+    fadj = pd.read_csv(_inp("results_Sorin_IMC_416/Sorin2023_416LUAD_FullAdj_OS_Prog_Screen.csv"))
 
     # Complete-covariate CD8-High analytic subset (n=208, 108 deaths; 1 patient LUAD_D027 missing NonSmoker excluded)
     # Unified across BOTH Kaplan-Meier curves (Panels d-e) AND multivariable Cox models (zero 209 vs 208 mismatch!)
@@ -321,7 +327,7 @@ def build_figure_2(sd_sheets):
     cd8_hi["CN13"] = cd8_hi["CN1_NONE_NONE"] + cd8_hi["CN3_Endothelialcell_Endothelialcell"]
     excl_core = cd8_hi[(cd8_hi["Death"] == 1) & (cd8_hi["OS_years"] < 3.0)].sort_values("CN13", ascending=False).iloc[0]
     infil_core = cd8_hi[(cd8_hi["Death"] == 0) & (cd8_hi["OS_years"] > 7.0)].sort_values("Boundary30um_Bcell_Pct", ascending=False).iloc[0]
-    sc_cells = pd.read_parquet(os.path.join(IMC_CACHE, "Sorin2023_All536Cores_SingleCells.parquet"),
+    sc_cells = pd.read_parquet(_inp("Sorin2023_All536Cores_SingleCells.parquet"),
                                filters=[("Core", "in", [excl_core["Core"], infil_core["Core"]])])
 
     fig = plt.figure(figsize=(17.2, 11.4))
@@ -486,10 +492,10 @@ def build_figure_2(sd_sheets):
 # ======================================================================================
 def build_figure_3(sd_sheets):
     print("Building Figure 3 (CPTAC Mass-Spec Proteomics & Driver Bifurcation)...", flush=True)
-    cp = pd.read_csv(os.path.join(DIR_TRANS, r"results_CPTAC_Proteogenomics\CPTAC_LUAD_110_Proteogenomics_Master.csv"), index_col=0)
-    fid = pd.read_csv(os.path.join(DIR_TRANS, r"results_CPTAC_Proteogenomics\CPTAC_LUAD_mRNA_to_Protein_Fidelity.csv"))
-    drv = pd.read_csv(os.path.join(DIR_TRANS, r"results_CPTAC_Proteogenomics\CPTAC_Protein_Driver_Stratification.csv"))
-    os_df = pd.read_csv(os.path.join(DIR_TRANS, r"results_CPTAC_Proteogenomics\CPTAC_LUAD_Independent_OS_Validation.csv"))
+    cp = pd.read_csv(_inp("results_CPTAC_Proteogenomics/CPTAC_LUAD_110_Proteogenomics_Master.csv"), index_col=0)
+    fid = pd.read_csv(_inp("results_CPTAC_Proteogenomics/CPTAC_LUAD_mRNA_to_Protein_Fidelity.csv"))
+    drv = pd.read_csv(_inp("results_CPTAC_Proteogenomics/CPTAC_Protein_Driver_Stratification.csv"))
+    os_df = pd.read_csv(_inp("results_CPTAC_Proteogenomics/CPTAC_LUAD_Independent_OS_Validation.csv"))
 
     fig = plt.figure(figsize=(17.6, 10.8))
     gs = fig.add_gridspec(2, 5, width_ratios=[1.05, 0.36, 1.05, 0.32, 1.15], wspace=0.18, hspace=0.40)
@@ -611,11 +617,11 @@ def build_figure_3(sd_sheets):
 # ======================================================================================
 def build_figure_4(sd_sheets):
     print("Building Figure 4 (GSE131907 scRNA + GSE189487 10x Visium)...", flush=True)
-    pt_sc = pd.read_csv(os.path.join(DIR_TRANS, r"results_scRNA_Visium_DualTrack\GSE131907_Patient_EGFR_Lineage_Profile.csv"))
-    lr_sc = pd.read_csv(os.path.join(DIR_TRANS, r"results_scRNA_Visium_DualTrack\GSE131907_EGFR_vs_NonEGFR_LR_Permutation.csv"))
-    evo_v = pd.read_csv(os.path.join(DIR_TRANS, r"results_scRNA_Visium_DualTrack\GSE189487_Visium_AIS_MIA_IAC_Evolution.csv"))
-    ring_v = pd.read_csv(os.path.join(DIR_TRANS, r"results_scRNA_Visium_DualTrack\GSE189487_Visium_HexRing_Spatial_Gradients.csv"))
-    spots = pd.read_parquet(os.path.join(DIR_TRANS, r"results_scRNA_Visium_DualTrack\GSE189487_Visium_All6Slides_Spots.parquet"))
+    pt_sc = pd.read_csv(_inp("results_scRNA_Visium_DualTrack/GSE131907_Patient_EGFR_Lineage_Profile.csv"))
+    lr_sc = pd.read_csv(_inp("results_scRNA_Visium_DualTrack/GSE131907_EGFR_vs_NonEGFR_LR_Permutation.csv"))
+    evo_v = pd.read_csv(_inp("results_scRNA_Visium_DualTrack/GSE189487_Visium_AIS_MIA_IAC_Evolution.csv"))
+    ring_v = pd.read_csv(_inp("results_scRNA_Visium_DualTrack/GSE189487_Visium_HexRing_Spatial_Gradients.csv"))
+    spots = pd.read_parquet(_inp("results_scRNA_Visium_DualTrack/GSE189487_Visium_All6Slides_Spots.parquet"))
 
     fig = plt.figure(figsize=(16.0, 10.8))
     gs = fig.add_gridspec(2, 3, wspace=0.38, hspace=0.42)
@@ -737,27 +743,26 @@ def build_figure_4(sd_sheets):
 # ======================================================================================
 def build_figure_5(sd_sheets, use_gpu=False):
     print(f"Building Figure 5 (Full TCGA -> Blind CPTAC Cross-Hospital H&E & OOF Survival, use_gpu={use_gpu})...", flush=True)
-    gpu_dir = os.path.join(DIR_TRANS, "results_GPU40x_MIL")
-    rev_dir = os.path.join(DIR_TRANS, r"revision_workspace\02_new_analyses")
-    gpu_ready = use_gpu and os.path.exists(os.path.join(gpu_dir, "TCGA_PureUNI2h_5FoldCV.csv"))
+    gpu_cv_p = _inp("results_GPU40x_MIL/TCGA_PureUNI2h_5FoldCV.csv", required=False)
+    gpu_ready = use_gpu and (gpu_cv_p is not None)
     if gpu_ready:
-        cv_f = pd.read_csv(os.path.join(gpu_dir, "TCGA_PureUNI2h_5FoldCV.csv"))
-        ext_f = pd.read_csv(os.path.join(gpu_dir, "CPTAC_PureUNI2h_Wave1_BlindExternal.csv"))
-        inc_plot = pd.read_csv(os.path.join(gpu_dir, "CPTAC_PureUNI2h_Wave1_Incremental_Over_Histology.csv"))
-        tr_f = pd.read_csv(os.path.join(gpu_dir, "TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv"), index_col=0)
-        ex_f = pd.read_csv(os.path.join(gpu_dir, "CPTAC_GPU40x_Blind_Predictions_PerPatient.csv"), index_col=0)
-        w1_split = pd.read_csv(os.path.join(rev_dir, "02a_Wave1_CPTAC_Primary_vs_Secondary_FDR.csv"))
-        dr2_split = pd.read_csv(os.path.join(rev_dir, "02c_Wave1_Incremental_DeltaR2_Primary_vs_Secondary_FDR.csv"))
-        wes207 = pd.read_csv(os.path.join(rev_dir, "03a_CPTAC3_207_Official_GDC_WES_Mutations.csv")).set_index("patientId")
-        egfr_wt_tbl = pd.read_csv(os.path.join(rev_dir, "03e_CPTAC3_Genotype_Stratified_and_EGFRxExclusion_Interaction.csv"))
+        cv_f = pd.read_csv(_inp("results_GPU40x_MIL/TCGA_PureUNI2h_5FoldCV.csv"))
+        ext_f = pd.read_csv(_inp("results_GPU40x_MIL/CPTAC_PureUNI2h_Wave1_BlindExternal.csv"))
+        inc_plot = pd.read_csv(_inp("results_GPU40x_MIL/CPTAC_PureUNI2h_Wave1_Incremental_Over_Histology.csv"))
+        tr_f = pd.read_csv(_inp("results_GPU40x_MIL/TCGA_PureUNI2h_OOF_Predictions_PerPatient.csv"), index_col=0)
+        ex_f = pd.read_csv(_inp("results_GPU40x_MIL/CPTAC_GPU40x_Blind_Predictions_PerPatient.csv"), index_col=0)
+        w1_split = pd.read_csv(_inp("revision_workspace/02_new_analyses/02a_Wave1_CPTAC_Primary_vs_Secondary_FDR.csv", prefer_output_subdir="02_new_analyses"))
+        dr2_split = pd.read_csv(_inp("revision_workspace/02_new_analyses/02c_Wave1_Incremental_DeltaR2_Primary_vs_Secondary_FDR.csv", prefer_output_subdir="02_new_analyses"))
+        wes207 = pd.read_csv(_inp("revision_workspace/02_new_analyses/03a_CPTAC3_207_Official_GDC_WES_Mutations.csv", prefer_output_subdir="02_new_analyses")).set_index("patientId")
+        egfr_wt_tbl = pd.read_csv(_inp("revision_workspace/02_new_analyses/03e_CPTAC3_Genotype_Stratified_and_EGFRxExclusion_Interaction.csv", prefer_output_subdir="02_new_analyses"))
     else:
-        cv_f = pd.read_csv(os.path.join(DIR_TRANS, r"results_HE_Pathomics_Full\TCGA_Full_HE_5FoldCV_CrossModal.csv"))
-        ext_f = pd.read_csv(os.path.join(DIR_TRANS, r"results_HE_Pathomics_Full\CPTAC_BlindExternal_FullModel_Validation.csv"))
-        inc_plot = pd.read_csv(os.path.join(DIR_TRANS, r"results_HE_Pathomics_Full\CPTAC_FullModel_Incremental_Over_Histology.csv"))
-        tr_f = pd.read_csv(os.path.join(DIR_TRANS, r"results_HE_Pathomics_Full\TCGA_Full_HE_Discovery_Master.csv"), index_col=0)
-        ex_f = pd.read_csv(os.path.join(DIR_TRANS, r"results_HE_Pathomics_Full\CPTAC_FullModel_BlindTest_Master.csv"), index_col=0)
+        cv_f = pd.read_csv(_inp("results_HE_Pathomics_Full/TCGA_Full_HE_5FoldCV_CrossModal.csv"))
+        ext_f = pd.read_csv(_inp("results_HE_Pathomics_Full/CPTAC_BlindExternal_FullModel_Validation.csv"))
+        inc_plot = pd.read_csv(_inp("results_HE_Pathomics_Full/CPTAC_FullModel_Incremental_Over_Histology.csv"))
+        tr_f = pd.read_csv(_inp("results_HE_Pathomics_Full/TCGA_Full_HE_Discovery_Master.csv"), index_col=0)
+        ex_f = pd.read_csv(_inp("results_HE_Pathomics_Full/CPTAC_FullModel_BlindTest_Master.csv"), index_col=0)
         w1_split = dr2_split = wes207 = egfr_wt_tbl = None
-    phys = pd.read_csv(os.path.join(DIR_TRANS, r"results_HE_Pathomics\HE_SingleFeature_CrossCohort_Physics_Audit.csv"))
+    phys = pd.read_csv(_inp("results_HE_Pathomics/HE_SingleFeature_CrossCohort_Physics_Audit.csv"))
 
     fig = plt.figure(figsize=(19.0, 11.8))
     gs = fig.add_gridspec(2, 5, width_ratios=[1.08, 0.46, 1.18, 0.30, 1.14], wspace=0.18, hspace=0.44)
@@ -948,8 +953,8 @@ def build_figure_5(sd_sheets, use_gpu=False):
     ax = fig.add_subplot(gs[1, 2])
     add_panel_label(ax, "e")
     if gpu_ready and "GPU40x_Locked_Prob_Mut_EGFR" in ex_f.columns:
-        cp207_path = os.path.join(gpu_dir, "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv")
-        cp207 = pd.read_csv(cp207_path) if os.path.exists(cp207_path) else None
+        cp207_path = _inp("results_GPU40x_MIL/CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv", required=False)
+        cp207 = pd.read_csv(cp207_path) if cp207_path else None
 
         eg_d = ex_f[["Mut_EGFR", "GPU40x_Locked_Prob_Mut_EGFR"]].dropna()
         fpr_e, tpr_e, _ = roc_curve(eg_d["Mut_EGFR"].astype(int), eg_d["GPU40x_Locked_Prob_Mut_EGFR"])
@@ -985,7 +990,7 @@ def build_figure_5(sd_sheets, use_gpu=False):
                 fpr_w, tpr_w, _ = roc_curve((dd[ycol] >= dd[ycol].median()).astype(int), dd[pcol])
                 auc_w = roc_auc_score((dd[ycol] >= dd[ycol].median()).astype(int), dd[pcol])
                 ax.plot(fpr_w, tpr_w, color=col, ls=ls, lw=1.7, label=f"{lbl}: {auc_w:.3f}")
-            sd_sheets["Fig5_CPTAC207_RNA"] = pd.read_csv(os.path.join(DIR_TRANS, r"results_Statistical_Hardening\CPTAC3_207_and_Wave2_ZeroTouch_RNA_CI_FDR.csv"))
+            sd_sheets["Fig5_CPTAC207_RNA"] = pd.read_csv(_inp("results_Statistical_Hardening/CPTAC3_207_and_Wave2_ZeroTouch_RNA_CI_FDR.csv"))
 
         ax.plot([0, 1], [0, 1], color=C["light"], ls=":", lw=1.0, label="CPU 5x-10x EGFR Baseline (0.517)")
         ax.set_xlabel("False Positive Rate (1 - Specificity)", fontweight="bold")
@@ -1020,14 +1025,14 @@ def build_figure_5(sd_sheets, use_gpu=False):
     # Panel f: Dual-Hospital Pure UNI2-h H&E Survival — Expanded Blind CPTAC-3 (n=205, 55 deaths; CD8-High n=103) + TCGA Strict OOF (n=432)
     if gpu_ready:
         sub_f = gs[1, 4].subgridspec(2, 1, hspace=0.52)
-        cp_os_tbl = pd.read_csv(os.path.join(DIR_TRANS, r"results_Statistical_Hardening\CPTAC3_205_Expanded_OS_Subgroups_Cindex_FDR.csv"))
-        cp_int_tbl = pd.read_csv(os.path.join(DIR_TRANS, r"results_Statistical_Hardening\CPTAC3_205_Exclusion_x_CD8_Interaction.csv"))
-        tc_oof_tbl = pd.read_csv(os.path.join(DIR_TRANS, r"results_Statistical_Hardening\TCGA_OOF_HE_All8Heads_and_CD8High_OS_DSS_PFI.csv"))
+        cp_os_tbl = pd.read_csv(_inp("results_Statistical_Hardening/CPTAC3_205_Expanded_OS_Subgroups_Cindex_FDR.csv"))
+        cp_int_tbl = pd.read_csv(_inp("results_Statistical_Hardening/CPTAC3_205_Exclusion_x_CD8_Interaction.csv"))
+        tc_oof_tbl = pd.read_csv(_inp("results_Statistical_Hardening/TCGA_OOF_HE_All8Heads_and_CD8High_OS_DSS_PFI.csv"))
 
         # Top subpanel: Expanded Blind External Zero-Touch CPTAC-3 Virtual H&E CD8-High OS (100% Stage!)
         ax_cp = fig.add_subplot(sub_f[0, 0])
         add_panel_label(ax_cp, "f", x=-0.16, y=1.18)
-        cp207_os = pd.read_csv(os.path.join(gpu_dir, "CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"))
+        cp207_os = pd.read_csv(_inp("results_GPU40x_MIL/CPTAC3_207_PureUNI2h_Predictions_PerPatient.csv"))
         cp207_os = cp207_os[cp207_os["OS_years"] > 0].copy()
         cd8h_cp = cp207_os[cp207_os["PureUNI2h_CD8_Effector_CTL"] >= cp207_os["PureUNI2h_CD8_Effector_CTL"].median()].copy()
         med_ecm = cd8h_cp["PureUNI2h_Exclusion_ECM_CAF"].median()
@@ -1038,10 +1043,10 @@ def build_figure_5(sd_sheets, use_gpu=False):
         kmf.fit(cd8h_cp.loc[~hi_c, "OS_years"], cd8h_cp.loc[~hi_c, "OS_event"], label=f"UNI2-h ECM-CAF Low (n={(~hi_c).sum()})")
         kmf.plot_survival_function(ax=ax_cp, ci_show=True, color=C["blue"], lw=1.9)
         lr_c = logrank_test(cd8h_cp.loc[hi_c, "OS_years"], cd8h_cp.loc[~hi_c, "OS_years"], cd8h_cp.loc[hi_c, "OS_event"], cd8h_cp.loc[~hi_c, "OS_event"])
-        ph_core_path = os.path.join(rev_dir, "03d_All_Core_Cox_Schoenfeld_PH_Tests.csv")
-        cox_all_path = os.path.join(rev_dir, "03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv")
-        ph_core = pd.read_csv(ph_core_path) if os.path.exists(ph_core_path) else None
-        cox_all = pd.read_csv(cox_all_path) if os.path.exists(cox_all_path) else None
+        ph_core_path = _inp("revision_workspace/02_new_analyses/03d_All_Core_Cox_Schoenfeld_PH_Tests.csv", required=False, prefer_output_subdir="02_new_analyses")
+        cox_all_path = _inp("revision_workspace/02_new_analyses/03c_Multivariable_Mutation_Histology_Therapy_Cox_All.csv", required=False, prefer_output_subdir="02_new_analyses")
+        ph_core = pd.read_csv(ph_core_path) if ph_core_path else None
+        cox_all = pd.read_csv(cox_all_path) if cox_all_path else None
         r_cd8h_base = cp_os_tbl[(cp_os_tbl["Stratum"] == "CPTAC3_HE_CD8High_N103") & (cp_os_tbl["Head"] == "ECM-CAF Exclusion")].iloc[0]
         if cox_all is not None:
             m_cd8h = cox_all[(cox_all["Stratum"] == "HE_CD8High_n103") & (cox_all["Model_Adjustment"].str.contains(r"EGFR\+KRAS")) & (cox_all["Predictor"] == "ECM-CAF Exclusion") & (cox_all["HR_Scale"].str.contains("Per 1-SD"))].iloc[0]
@@ -1143,7 +1148,7 @@ def build_figure_5(sd_sheets, use_gpu=False):
 # FIGURE 6: Real Diagnostic FFPE H&E Virtual Spatial Heatmaps + Clinical Triage + Phase II Roadmap
 # ======================================================================================
 def render_he_pair(ax_orig, ax_map, pid, l1, l2, map_lbl, eh_s, eh_l, h_l, h_cap):
-    rgb = np.asarray(Image.open(os.path.join(HE_CACHE, "CPTAC", pid, "thumbnail.jpg")).convert("RGB"))
+    rgb = np.asarray(Image.open(_inp(f"CPTAC/{pid}/thumbnail.jpg")).convert("RGB"))
     gray = 0.299 * rgb[:, :, 0] + 0.587 * rgb[:, :, 1] + 0.114 * rgb[:, :, 2]
     bg = rgb[gray > 218]
     i0 = np.clip(np.percentile(bg, 90, axis=0).astype(np.float32) if len(bg) >= 500 else np.array([242., 242., 242.], np.float32), 210., 255.)
@@ -1198,9 +1203,9 @@ def render_he_pair(ax_orig, ax_map, pid, l1, l2, map_lbl, eh_s, eh_l, h_l, h_cap
 
 def build_figure_6(sd_sheets, use_gpu=False):
     print(f"Building Figure 6 (Virtual H&E Heatmaps + Clinical Triage + Phase I vs Phase II UNI2-h, use_gpu={use_gpu})...", flush=True)
-    gpu_dir = os.path.join(DIR_TRANS, "results_GPU40x_MIL")
-    gpu_ready = use_gpu and os.path.exists(os.path.join(gpu_dir, "CPTAC_GPU40x_BlindExternal.csv"))
-    ex_f = pd.read_csv(os.path.join(DIR_TRANS, r"results_HE_Pathomics_Full\CPTAC_FullModel_BlindTest_Master.csv"), index_col=0)
+    gpu_ext_p = _inp("results_GPU40x_MIL/CPTAC_GPU40x_BlindExternal.csv", required=False)
+    gpu_ready = use_gpu and (gpu_ext_p is not None)
+    ex_f = pd.read_csv(_inp("results_HE_Pathomics_Full/CPTAC_FullModel_BlindTest_Master.csv"), index_col=0)
     eh_s = float(ex_f["Slide_EH_mean"].quantile(0.58))
     h_cap = float(ex_f["Slide_H_mean"].quantile(0.62))
     eh_l = float(ex_f["Slide_EH_mean"].quantile(0.40))
@@ -1222,7 +1227,7 @@ def build_figure_6(sd_sheets, use_gpu=False):
     render_he_pair(ax1, ax2, "C3N-01072", "High ECM-CAF Wall: C3N-01072",
                    f"MS-LOXL2={ex_f.loc['C3N-01072','Prot_LOXL2']:+.2f} | POSTN={ex_f.loc['C3N-01072','Prot_POSTN']:+.2f} | EGFR-WT",
                    "a'", eh_s, eh_l, h_l, h_cap)
-    gpu_pred_df = pd.read_csv(os.path.join(gpu_dir, "CPTAC_GPU40x_Blind_Predictions_PerPatient.csv"), index_col=0) if gpu_ready else None
+    gpu_pred_df = pd.read_csv(_inp("results_GPU40x_MIL/CPTAC_GPU40x_Blind_Predictions_PerPatient.csv"), index_col=0) if gpu_ready else None
     p_egfr_2380 = float(gpu_pred_df.loc["C3N-02380", "GPU40x_Locked_Prob_Mut_EGFR"]) if (gpu_pred_df is not None and "C3N-02380" in gpu_pred_df.index) else 0.81
     ax3, ax4 = fig.add_subplot(gs[0, 3]), fig.add_subplot(gs[0, 4])
     add_panel_label(ax3, "b", x=-0.06, y=1.16)
@@ -1240,8 +1245,8 @@ def build_figure_6(sd_sheets, use_gpu=False):
     fig.legend(handles=leg_p, loc="center", bbox_to_anchor=(0.50, 0.605), ncol=4, fontsize=7.6, frameon=False)
 
     # Row 1: REAL 40x MahmoodLab/UNI2-h Top-4 Gated-Attention Cellular Tiles (Direct Interpretability!)
-    tile_dir = os.path.join(DIR_TRANS, r"results_GPU40x_MIL\top_attention_40x_tiles")
-    at_df = pd.read_csv(os.path.join(DIR_TRANS, r"results_GPU40x_MIL\CPTAC_GPU40x_TopAttention_Frames.csv")).set_index("patientId")
+    tile_dir = _inp("results_GPU40x_MIL/top_attention_40x_tiles", required=False)
+    at_df = pd.read_csv(_inp("results_GPU40x_MIL/CPTAC_GPU40x_TopAttention_Frames.csv")).set_index("patientId")
     import json as _json
 
     def plot_top4_strip(gs_slot, pid, panel_lbl, header_txt, border_col):
@@ -1250,8 +1255,8 @@ def build_figure_6(sd_sheets, use_gpu=False):
         weights = _json.loads(at_df.loc[pid, "top8_weights"])[:4]
         for k, (fidx, wv) in enumerate(zip(frames, weights)):
             ax_t = fig.add_subplot(sub_gs[0, k])
-            tp = os.path.join(tile_dir, f"{pid}_rank{k+1}_f{fidx}.jpg")
-            if os.path.exists(tp):
+            tp = os.path.join(tile_dir, f"{pid}_rank{k+1}_f{fidx}.jpg") if tile_dir else _inp(f"results_GPU40x_MIL/top_attention_40x_tiles/{pid}_rank{k+1}_f{fidx}.jpg", required=False)
+            if tp and os.path.exists(tp):
                 ax_t.imshow(np.asarray(Image.open(tp).convert("RGB")))
             ax_t.set_xticks([]); ax_t.set_yticks([])
             for sp in ax_t.spines.values():
@@ -1302,9 +1307,9 @@ def build_figure_6(sd_sheets, use_gpu=False):
     # Row 2 (FULL WIDTH, dedicated generous subgridspec!): Cohort-Wide Quantitative Attention Audit -> Renumbered Fig. 6e & Fig. 6f!
     if gpu_ready:
         sub_r2 = gs[2, :].subgridspec(1, 2, width_ratios=[1.0, 1.05], wspace=0.42)
-        attn_sum = pd.read_csv(os.path.join(DIR_TRANS, r"results_Statistical_Hardening\CPTAC99_Attention_Quantitative_Summary.csv"))
-        attn_per = pd.read_csv(os.path.join(DIR_TRANS, r"results_Statistical_Hardening\CPTAC99_Attention_Morphometrics_PerSlide.csv"))
-        bot4_sum = pd.read_csv(os.path.join(DIR_TRANS, r"results_Statistical_Hardening\CPTAC98_Top4_vs_Bot4_Quantitative_Summary.csv"))
+        attn_sum = pd.read_csv(_inp("results_Statistical_Hardening/CPTAC99_Attention_Quantitative_Summary.csv"))
+        attn_per = pd.read_csv(_inp("results_Statistical_Hardening/CPTAC99_Attention_Morphometrics_PerSlide.csv"))
+        bot4_sum = pd.read_csv(_inp("results_Statistical_Hardening/CPTAC98_Top4_vs_Bot4_Quantitative_Summary.csv"))
         sd_sheets["Fig6_CPTAC98_Attn"] = attn_sum
         sd_sheets["Fig6_Top4_vs_Bot4"] = bot4_sum
 

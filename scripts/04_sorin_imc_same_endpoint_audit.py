@@ -20,7 +20,9 @@ Revision Analysis Task 5 (Sorin et al., Nature 2023 IMC Endpoint & Same-Endpoint
 """
 
 import os
+import sys
 import warnings
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -28,12 +30,12 @@ from sklearn.metrics import roc_auc_score
 import statsmodels.api as sm
 from lifelines import CoxPHFitter
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _repo_paths import resolve_input, resolve_output_dir
+
 warnings.filterwarnings("ignore")
 
-ROOT = os.environ.get("LUAD_DATA_ROOT", "./data")
-E_ARCH = os.environ.get("LUAD_ARCHIVE_ROOT", "./data_archive")
-OUT_DIR = os.path.join(ROOT, r"revision_workspace\02_new_analyses")
-os.makedirs(OUT_DIR, exist_ok=True)
+OUT_DIR = resolve_output_dir("02_new_analyses")
 
 
 def zscore(s):
@@ -74,7 +76,10 @@ def fit_logit_or(df, y_col, x_col, covs=None):
 
 def main():
     print("\n=== TASK 5A: Raw Sorin Excel Endpoint Schema Verification ===")
-    xl_path = os.path.join(E_ARCH, r"02_单细胞IMC空间图谱原始数据_Sorin2023\LUAD_Clinical_Data.xlsx")
+    xl_path = resolve_input(
+        ["sorin2023/LUAD_Clinical_Data.xlsx", "LUAD_Clinical_Data.xlsx"],
+        description="Sorin et al. Nature 2023 LUAD_Clinical_Data.xlsx",
+    )
     raw_d = pd.read_excel(xl_path, sheet_name="LUAD_416_Discovery")
     raw_v = pd.read_excel(xl_path, sheet_name="LUAD_120_Validation")
 
@@ -88,7 +93,7 @@ def main():
                 "Sample_Values": str(df[col].dropna().unique()[:6].tolist()),
             })
     df_schema = pd.DataFrame(schema_rows)
-    df_schema.to_csv(os.path.join(OUT_DIR, "05b_Sorin_Raw_Endpoint_Schema_Check.csv"), index=False)
+    df_schema.to_csv(OUT_DIR / "05b_Sorin_Raw_Endpoint_Schema_Check.csv", index=False)
     print(df_schema.to_string(index=False))
 
     prog_col = [c for c in raw_d.columns if "Progression" in c][0]
@@ -107,8 +112,14 @@ def main():
     # TASK 5B: EXACT SAME-ENDPOINT (BINARY PROGRESSION 0/1) + OS AUDIT
     # =========================================================================
     print("\n=== TASK 5B: Same-Endpoint (Binary Progression 0/1) & OS Audit Across Discovery & Blind Validation ===")
-    d416 = pd.read_csv(os.path.join(ROOT, r"results_Sorin_IMC_416\Sorin2023_Discovery416_Spatial_Master.csv"))
-    v120 = pd.read_csv(os.path.join(ROOT, r"results_Sorin_IMC_416\Sorin2023_Validation120_Spatial_Master.csv"))
+    d416 = pd.read_csv(resolve_input(
+        ["results_Sorin_IMC_416/Sorin2023_Discovery416_Spatial_Master.csv", "Sorin2023_Discovery416_Spatial_Master.csv"],
+        description="Sorin 2023 IMC Discovery 416 spatial master",
+    ))
+    v120 = pd.read_csv(resolve_input(
+        ["results_Sorin_IMC_416/Sorin2023_Validation120_Spatial_Master.csv", "Sorin2023_Validation120_Spatial_Master.csv"],
+        description="Sorin 2023 IMC Validation 120 spatial master",
+    ))
 
     # Construct consistent features identically on Discovery & Validation (standardized to Discovery means/SDs!)
     for df in (d416, v120):
@@ -213,7 +224,7 @@ def main():
         })
 
     df_out = pd.DataFrame(rows)
-    df_out.to_csv(os.path.join(OUT_DIR, "05a_Sorin_IMC_SameEndpoint_Progression_and_OS_Audit.csv"), index=False)
+    df_out.to_csv(OUT_DIR / "05a_Sorin_IMC_SameEndpoint_Progression_and_OS_Audit.csv", index=False)
     print(df_out[["Spatial_Metric", "Disc_Prog_AUC", "Disc_Prog_FullAdj_OR", "Disc_Prog_FullAdj_OR_P", "Val60_Prog_AUC", "Val60_Prog_MWU_P", "Disc_CD8H_OS_FullAdj_HR", "Disc_CD8H_OS_FullAdj_P"]].to_string(index=False))
 
 
